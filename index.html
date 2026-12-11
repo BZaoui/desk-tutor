@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Derivatives desk tutor</title>
+<meta name="description" content="Adaptive cross-asset derivatives and risk tutor that works offline.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Desk Tutor">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1a1a19" media="(prefers-color-scheme: dark)">
+<style>
+/* VOICE: calm and exact, a training binder from a well-run trading floor
+   IDEA: an architect's monograph of a curriculum, every topic a measured concrete plane
+   PICTURE: the knowledge map of topic meters; inside lessons, exact payoff and exposure drawings
+   COLOUR and TYPE: white, black, concrete planes, safety yellow only on the next action; Hanken Grotesk, self-hosted for offline
+   LAYOUT: modest title in the corner, wide margins, one working surface per view */
+@font-face{font-family:"Hanken Grotesk";src:url(fonts/hg-400.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Hanken Grotesk";src:url(fonts/hg-500.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"Hanken Grotesk";src:url(fonts/hg-600.woff2) format("woff2");font-weight:600 700;font-display:swap}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1a19);--ink:light-dark(#111110,#ecebe6);--mut:light-dark(#5d5d59,#a3a29c);--pl:light-dark(#d8d8d4,#2c2c2a);--pl2:light-dark(#efefec,#232322);--ln:light-dark(#c4c4bf,#3c3c39);--y:#ffe600;--ok:light-dark(#1240e0,#9db2ff);--bad:light-dark(#b3261e,#ff8f84);--sx:max(5vw,16px,env(safe-area-inset-left))}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",-apple-system,system-ui,sans-serif;overflow-x:clip;padding-bottom:env(safe-area-inset-bottom);-webkit-text-size-adjust:100%}
+h1,h2,h3{font-weight:500;line-height:1.1;text-wrap:balance;margin:0}h1{font-size:clamp(30px,4.2vw,44px)}h2{font-size:24px}h3{font-size:17px;font-weight:600}
+button,textarea,input{font:inherit;color:inherit}
+.btn{min-height:44px;padding:9px 18px;border:1.5px solid var(--ink);background:transparent;border-radius:2px;cursor:pointer;font-weight:600;line-height:1.3;text-align:left;-webkit-tap-highlight-color:transparent}
+.btn:hover{background:var(--pl2)}.btn:disabled{opacity:.4;cursor:default}.btn.ghost{border-color:transparent;text-decoration:underline;text-underline-offset:3px}
+.go{background:var(--y);border-color:#111;color:#111}.go:hover{background:#f2d900}
+:focus-visible{outline:3px solid var(--ok);outline-offset:2px}
+.mut{color:var(--mut)}.small{font-size:14px}.wrap{max-width:1240px;margin:0 auto}
+.band{padding:clamp(24px,4vw,56px) var(--sx)}pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 20px;padding:max(10px,env(safe-area-inset-top)) var(--sx) 10px;border-bottom:1px solid var(--ln)}
+.brand{font-weight:600;font-size:15px;margin-right:auto}.brand span{color:var(--mut);font-weight:400}
+.nav{display:flex;gap:2px;flex-wrap:wrap}
+.nav button{min-height:44px;padding:6px 11px;border:0;background:none;border-radius:2px;cursor:pointer;font-weight:500;color:var(--mut)}
+.nav button[aria-current=page]{color:var(--ink);background:var(--pl)}.nav button:disabled{opacity:.35;cursor:default}
+.sync{font-size:13px;color:var(--mut);display:flex;align-items:center;gap:6px;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ok);flex:none}.off .dot{background:var(--bad)}.warn .dot{background:var(--y);outline:1px solid #111}
+</style>
+<header class="top">
+  <div class="brand">Derivatives desk tutor <span>· cross-asset and risk</span></div>
+  <nav class="nav" aria-label="Sections">
+    <button data-act="go" data-v="map">Map</button>
+    <button data-act="go" data-v="diag">Diagnostic</button>
+    <button data-act="go" data-v="plan">Plan</button>
+    <button data-act="go" data-v="lesson" id="navLesson">Lesson</button>
+    <button data-act="go" data-v="set">Settings</button>
+  </nav>
+  <span class="sync" id="sync" role="status"><i class="dot"></i><span id="synct">Starting</span></span>
+</header>
+
+<style>
+.lede{font-size:17px;max-width:64ch;color:var(--mut);margin:12px 0 0}
+.mh{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px 56px;align-items:end;margin-bottom:30px}.mh h1{font-size:clamp(28px,3.6vw,40px)}
+.next{background:var(--pl);padding:20px;display:grid;gap:10px}.next .go{width:100%;font-size:17px;padding:14px 18px}
+.grp{display:grid;grid-template-columns:180px minmax(0,1fr);gap:16px;padding:18px 0;border-top:1px solid var(--ln)}.grp>h3{padding-top:4px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.tile{background:var(--pl2);padding:14px;display:grid;gap:10px;align-content:space-between;min-height:118px}.tile b{font-weight:600;font-size:15px;line-height:1.25}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:13px;color:var(--mut)}
+.sc{font-size:26px;font-weight:500;color:var(--ink);font-variant-numeric:tabular-nums;line-height:1}
+.meter{height:8px;background:var(--pl);position:relative;margin:6px 0}.meter i{position:absolute;inset:0 auto 0 0;background:var(--ink)}
+.banner{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;padding:14px 16px;border:1.5px solid var(--ink);margin-bottom:24px}
+@media(max-width:760px){.mh{grid-template-columns:1fr}.grp{grid-template-columns:1fr;gap:10px}}
+</style>
+<style>
+.qcard{max-width:780px;margin:0 auto}
+.qmeta{display:flex;justify-content:space-between;gap:8px 12px;font-size:14px;color:var(--mut);flex-wrap:wrap;align-items:center}
+.chip{display:inline-block;font-size:13px;padding:2px 8px;background:var(--pl);color:var(--ink);border-radius:2px;white-space:nowrap}
+.prog{height:4px;background:var(--pl);margin:10px 0 26px}.prog i{display:block;height:100%;background:var(--ink)}
+.qtext{font-size:clamp(20px,2.5vw,25px);font-weight:500;line-height:1.32;margin:0 0 22px;text-wrap:pretty}
+.opts{display:grid;gap:8px}
+.opt{display:flex;gap:12px;align-items:flex-start;text-align:left;width:100%;min-height:52px;padding:12px 14px;border:1.5px solid var(--ln);background:var(--bg);border-radius:2px;line-height:1.4}
+button.opt{cursor:pointer}button.opt:hover{border-color:var(--ink)}
+.opt .k{flex:none;width:26px;height:26px;display:grid;place-items:center;border:1.5px solid currentColor;border-radius:50%;font-size:13px;font-weight:600}
+.opt.sel{border-color:var(--ink);background:var(--pl)}.opt.right{border-color:var(--ok)}.opt.wrong{border-color:var(--bad)}
+.tag{font-style:normal;font-size:12px;font-weight:700;margin-left:8px;white-space:nowrap}.right .tag{color:var(--ok)}.wrong .tag{color:var(--bad)}
+.fb{margin-top:16px;padding:14px 16px;background:var(--pl2)}.fb p{margin:4px 0}.ok{color:var(--ok)}.bad{color:var(--bad)}
+textarea,.inp{display:block;width:100%;min-height:140px;padding:12px;font-size:16px;line-height:1.5;border:1.5px solid var(--ln);background:var(--bg);border-radius:2px;resize:vertical}
+.inp{min-height:44px}textarea:focus,input:focus{border-color:var(--ink);outline:none}
+.lab{display:block;font-weight:600;margin:26px 0 8px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;align-items:center}.acts .sp{flex:1}
+.kbhint{font-size:13px;color:var(--mut);margin:6px 0 0}
+.work{display:flex;gap:12px;align-items:center;padding:18px;background:var(--pl2);margin:16px 0}
+.spin{width:18px;height:18px;border:2.5px solid var(--ln);border-top-color:var(--ink);border-radius:50%;animation:sp 1s linear infinite;flex:none}
+@keyframes sp{to{transform:rotate(360deg)}}
+.note{padding:14px 16px;border:1.5px dashed var(--ink);margin:16px 0}.note p{margin:4px 0}
+.err{padding:14px 16px;border:1.5px solid var(--bad);margin:0 0 18px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.box{background:var(--pl2);padding:18px 20px;margin:24px 0}.box h3{margin-bottom:6px}.box p{margin:6px 0}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;margin:22px 0}
+.stat{background:var(--pl2);padding:16px;font-size:14px;color:var(--mut)}.stat b{display:block;font-size:38px;font-weight:500;line-height:1.05;color:var(--ink)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 32px;margin-top:24px}.two ul{padding-left:20px;margin:8px 0}
+.rev{margin-top:32px}.rev summary,.danger summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.rq{padding:12px 0;border-top:1px solid var(--ln)}.rq p{margin:3px 0}.rq .q{font-weight:500}
+@media(max-width:600px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:1fr}}
+</style>
+<style>
+.ph{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:20px 40px;margin-bottom:26px}
+.dset{display:grid;gap:6px;justify-items:start}
+.seg{display:inline-flex;flex-wrap:wrap;border:1.5px solid var(--ink);border-radius:2px}
+.seg button{min-height:44px;min-width:44px;padding:6px 12px;border:0;background:none;cursor:pointer;font-weight:600}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.plan{list-style:none;margin:0;padding:0;border-top:1.5px solid var(--ink)}
+.pi{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:6px 16px;padding:16px 0;border-bottom:1px solid var(--ln);align-items:start}
+.pi .n{font-size:22px;font-weight:500;color:var(--mut);font-variant-numeric:tabular-nums;line-height:1.1}
+.pi.done .n{color:var(--ink)}.pi h3{font-size:18px;font-weight:500}.pi .g{margin:6px 0 0}
+.meta{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:var(--mut);margin-top:8px;align-items:center}.st{white-space:nowrap}
+.pi .b{display:flex;gap:4px;flex-wrap:wrap}
+.add{display:flex;gap:8px;margin-top:20px}.add input{flex:1;min-height:44px;padding:8px 12px;font-size:16px;border:1.5px solid var(--ln);background:var(--bg);border-radius:2px}
+.danger{margin-top:44px;font-size:14px;color:var(--mut)}
+.set section{padding:22px 0;border-top:1px solid var(--ln)}.set section p{max-width:68ch}.set h2{font-size:21px;margin-bottom:8px}
+.jobs{list-style:none;padding:0;margin:10px 0}.jobs li{padding:8px 0;border-top:1px solid var(--ln);font-size:14px}
+@media(max-width:600px){.pi{grid-template-columns:32px minmax(0,1fr)}.pi .b{grid-column:2}}
+</style>
+<style>
+.lesson{max-width:820px;margin:0 auto}
+.lmeta{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;margin-bottom:16px}
+.lh{display:grid;gap:14px;padding-bottom:22px;border-bottom:1.5px solid var(--ink)}.lh .hook{font-size:19px;line-height:1.45;margin:0}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.lvl{font-size:14px;padding:0 6px;white-space:nowrap}
+.lesson h2{margin:36px 0 10px}.lesson p,.lesson li{max-width:68ch}.lesson h4{font-size:16px;margin:18px 0 4px;font-weight:600}
+.chart{margin:30px 0;padding:0}.chart figcaption b{font-weight:600}
+.chartcap{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:13px;color:var(--mut);margin-top:4px}
+.sw{display:inline-block;width:16px;height:3px;vertical-align:middle;margin-right:6px;background:var(--ink)}.k1 .sw{background:var(--ok)}.k2 .sw{background:var(--mut)}
+.fig{position:relative;min-height:300px;margin-top:8px}.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+svg .gl{stroke:var(--ln);stroke-width:1}svg .zl{stroke:var(--ink);stroke-width:1.2}svg .tk{fill:var(--mut);font-size:12px;font-family:inherit}
+svg .s{fill:none;stroke-width:2.5;stroke-linejoin:round}svg .s0{stroke:var(--ink)}svg .s1{stroke:var(--ok)}svg .s2{stroke:var(--mut);stroke-dasharray:6 4}
+dl.terms{display:grid;grid-template-columns:minmax(120px,210px) minmax(0,1fr);gap:10px 18px;margin:0}dl.terms dt{font-weight:600}dl.terms dd{margin:0}
+.qa{border-top:1px solid var(--ln);padding:14px 0}.qa .q{font-weight:600;margin:0 0 6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}.chips .btn{border-width:1px;font-weight:500;font-size:14px}
+.test{margin-top:44px;padding-top:6px;border-top:1.5px solid var(--ink)}
+.tq{padding:20px 0;border-top:1px solid var(--ln)}
+.qn{font-size:13px;color:var(--mut);margin:0 0 6px}.qt{font-size:18px;font-weight:500;margin:0 0 14px;line-height:1.4}
+.score{display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap;margin:10px 0}.score b{font-size:clamp(46px,7vw,64px);font-weight:500;line-height:1;font-variant-numeric:tabular-nums}
+.btn.sel{background:var(--pl);border-color:var(--ink);text-decoration:none}
+@media(max-width:600px){dl.terms{grid-template-columns:1fr;gap:2px}dl.terms dd{margin-bottom:10px}.lh .hook{font-size:17px}}
+</style>
+<main id="app" class="band"><p class="mut">Loading…</p></main>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clone=o=>JSON.parse(JSON.stringify(o));
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,Number.isFinite(+v)?+v:a));
+const count=(s,k)=>String(s).split(k).length-1;
+const fixDash=s=>String(s??'').replace(/\s*\u2014\s*/g,', ');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const IDK="I don't know";
+
+const TOPICS=[
+ ['vol','Foundations','Vol surface and higher Greeks'],['models','Foundations','Pricing models'],
+ ['fx','Asset classes','FX derivatives'],['rates','Asset classes','Rates derivatives'],['credit','Asset classes','Credit derivatives'],
+ ['eq','Asset classes','Equity derivatives and vol products'],['cmdty','Asset classes','Commodity derivatives'],
+ ['exo','Exotics and structured','Path-dependent exotics'],['struct','Exotics and structured','Structured products'],
+ ['mrisk','Risk','Market risk: VaR, ES, stress'],['ccr','Risk','Counterparty risk and XVA'],['margin','Risk','Margin and clearing'],
+ ['val','Risk','Valuation and model risk'],['clients','Clients','Who holds what, and why']
+].map(([id,g,name])=>({id,g,name}));
+const TMAP=Object.fromEntries(TOPICS.map(t=>[t.id,t]));
+const tName=id=>TMAP[id]?TMAP[id].name:'Extra topic';
+const GROUPS=[...new Set(TOPICS.map(t=>t.g))];
+const DEPTH=['','Plain English','Practitioner','Desk level','Advanced','Quant'];
+const DHELP=['','everyday English, short sentences, analogies, no formulas, every term defined',
+ 'clear practitioner introduction, minimal maths, concrete numbers, jargon defined',
+ 'how traders and risk managers talk on a desk: conventions and intuition, key formulas in plain text',
+ 'advanced: formulas, model choices and their limits, hedging and risk-management nuances, calibration inputs',
+ 'quant: derivations sketched, numerical methods (PDE, Monte Carlo, trees), calibration, model risk'];
+const SELF_DEFAULT=`15 years of sell-side credit sales (European high yield, leveraged loans, CLOs, CDS, distressed). Now a derivatives sales specialist selling market data, independent valuations and a cross-asset pricing and risk analytics platform (FX, commodities, equities, rates, credit).
+Comfortable with: futures, forwards, how vanilla options are structured; delta, gamma, theta, vega; implied volatility and how it feeds Black-Scholes; currency pairs, base currency, forward points; vanilla interest rate swaps (fixed vs floating, rough pricing); equity index and single-stock options.
+Not comfortable with: how commodity options are priced; exotic names such as TARF and accumulator; autocallables in any detail; risk topics such as SIMM, PFE, XVA, CVA, VaR and historical VaR, stress testing.`;
+
+const R1=[
+ {id:'q1',t:'vol',type:'mcq',q:"Which Greek tells you how an option's delta changes when implied volatility moves (equivalently, how vega changes when spot moves)?",o:["Vanna","Volga (vomma)","Charm","Speed"],a:0,ex:"Vanna is the cross-derivative of delta to vol and of vega to spot. It drives the risk in risk reversals and barriers. Volga is vega's sensitivity to vol, charm is delta decay over time, speed is gamma's sensitivity to spot."},
+ {id:'q2',t:'vol',type:'mcq',q:"On an equity index, 3-month implied vol is 24% at the 90% strike and 16% at the 110% strike. Which statement is most accurate?",o:["The market prices a fatter left tail: downside puts are bid, and vol tends to rise as the index falls","The 90% puts are mispriced and should be sold","This smile is caused by dividend uncertainty","Implied vol should be equal at every strike, so this is a data error"],a:0,ex:"Equity skew reflects demand for downside protection and negative spot-vol correlation. Black-Scholes assumes one vol, so the market patches it strike by strike, giving a surface across strikes and expiries."},
+ {id:'q3',t:'vol',type:'open',q:"A client sold a 1-year 80% strike put on the Euro Stoxx 50 to collect premium. The index falls 15% in a week and implied vol jumps. In your own words, what happens to their P&L and to their delta, gamma and vega?",m:"Short put = long (positive) delta, short gamma, short vega, long theta. The fall moves the put towards the money: they lose on delta, and the delta grows as spot falls (short gamma), so losses accelerate. The vol spike adds a vega loss, worse because downside skew steepens. Margin calls likely; theta was the income being collected.",kw:["long delta|positive delta|delta increase|delta grow|more delta|delta rise","short gamma|negative gamma|gamma","short vega|vega loss|vol up|volatility up|vol increase|volatility increase|vega","skew","loss|lose|losing","margin","theta|time decay|premium"]},
+ {id:'q4',t:'models',type:'mcq',q:"Black-Scholes with one implied vol per expiry cannot price a barrier consistently with the whole vanilla smile. Which approach is built to fit every vanilla price, at every strike and maturity, exactly?",o:["Local volatility (Dupire)","Garman-Kohlhagen","Black-76","Vasicek"],a:0,ex:"Dupire local vol is calibrated to the full surface. For path-dependent products desks often prefer stochastic vol (Heston, SABR) or local-stochastic vol, because pure local vol gives unrealistic forward-smile dynamics."},
+ {id:'q5',t:'models',type:'mcq',q:"Why do rates desks usually quote swaption and cap volatility as normal (basis-point) vol rather than lognormal (Black) vol?",o:["Normal vol still works when rates are near zero or negative, where lognormal models break down","Normal vol is always lower, so it looks cheaper","FRTB requires it","It removes the smile entirely"],a:0,ex:"A lognormal model cannot handle negative rates and misbehaves near zero. Normal (Bachelier) vol, or shifted lognormal, became the standard; SABR is used in normal or shifted form to model the smile."},
+ {id:'q6',t:'fx',type:'mcq',q:"EUR/USD 3-month 25-delta risk reversal is quoted at -0.9. What does this tell you?",o:["25-delta EUR puts trade at a higher implied vol than 25-delta EUR calls: the market pays more for EUR downside","ATM vol is 0.9 below historical vol","The butterfly is negative, so the smile is inverted","EUR puts are 0.9% cheaper in premium than EUR calls"],a:0,ex:"FX smiles are quoted as ATM, risk reversal (call vol minus put vol at the same delta, the skew) and butterfly (wings versus ATM, the convexity). A negative RR means puts on the base currency are bid."},
+ {id:'q7',t:'rates',type:'mcq',q:"You pay fixed on a 10-year EUR swap, notional 100m. The whole curve rises 1bp. Roughly what is your P&L?",o:["A gain of roughly 85-90k","A loss of roughly 85-90k","A gain of roughly 10k","A gain of roughly 1m"],a:0,ex:"DV01 is about notional x 1bp x annuity. A 10-year annuity is roughly 8.5 to 9 at current rates, so about 85-90k per bp. Paying fixed gains when rates rise."},
+ {id:'q8',t:'rates',type:'mcq',q:"Which best describes how a USD swap is valued today, after LIBOR cessation?",o:["Floating cash flows are projected off a SOFR curve built from SOFR futures and OIS swaps, and discounted at the rate the CSA pays on collateral","Cash flows are projected off 3M LIBOR and discounted off Treasuries","Everything is discounted at the Fed funds target rate","The floating leg is fixed at inception, so no curve is needed"],a:0,ex:"Discounting follows the collateral rate (OIS discounting). In USD, SOFR is usually both the projection and discount curve; other CSA currencies or cross-currency trades need basis curves."},
+ {id:'q9',t:'credit',type:'mcq',q:"An investor sells protection on the 0-3% equity tranche of iTraxx Europe. Holding the index spread constant, which change hurts them most?",o:["Default correlation falls: a few idiosyncratic defaults become more likely, and they hit the first-loss tranche","Default correlation rises","Recovery rates rise","The index rolls to a new series"],a:0,ex:"Equity tranche protection sellers are long correlation. Low correlation makes a handful of independent defaults likely, which eats the first-loss piece. High correlation raises the chance of no losses at all."},
+ {id:'q10',t:'eq',type:'mcq',q:"Why is the fair strike of a 1-year S&P 500 variance swap usually above 1-year ATM implied vol?",o:["It is replicated with a strip of options weighted 1/K squared, which loads on the expensive low-strike puts in the skew","Dealers add a fee of several vol points by convention","Realised vol always exceeds implied","Because variance swaps settle in cash"],a:0,ex:"Variance is replicated with out-of-the-money options across all strikes weighted by 1/K squared. With put skew those low strikes carry high vol, so the strike sits above ATM. The convexity of variance versus vol adds a little more."},
+ {id:'q11',t:'cmdty',type:'mcq',q:"Why is Black-76 rather than Black-Scholes the standard model for options on oil and gas futures?",o:["It models the futures price directly, so you need no assumption about storage cost or convenience yield","Commodity prices cannot go negative","Black-Scholes cannot handle American exercise","It includes mean reversion"],a:0,ex:"Spot commodities carry storage, financing and convenience yield that are hard to model. The futures price already embeds them and is driftless under the pricing measure. Each delivery month has its own vol, giving a term structure with seasonality."},
+ {id:'q12',t:'cmdty',type:'mcq',q:"An airline hedges jet fuel with an average-price (Asian) call on monthly average prices. Compared with a European call on the same futures, the Asian option is:",o:["Cheaper, because averaging dampens volatility","More expensive, because it covers the whole month","Identical in price","Impossible to price without Monte Carlo"],a:0,ex:"Averaging lowers effective vol (roughly vol divided by the square root of 3 when averaging over the whole life). Asians suit producers and consumers with steady physical flows. Pricing uses approximations such as Turnbull-Wakeman, or Monte Carlo."},
+ {id:'q13',t:'exo',type:'mcq',q:"Through autocallables it has issued, a bank is long a down-and-in put (strike 100%, barrier 60%) from investors. When is this position hardest to hedge?",o:["When spot trades close to the 60% barrier near maturity: delta and gamma jump around the barrier","Just after trade date, with spot at 100%","When spot is at 140%","The hedging difficulty is constant over the life"],a:0,ex:"Near the barrier close to expiry, touching it switches the put on, so delta can jump and gamma explodes. Desks smooth this with barrier shifts and reserves. This is why barrier risk is concentrated and model-sensitive."},
+ {id:'q14',t:'struct',type:'mcq',q:"A typical FX or equity accumulator lets the client:",o:["Buy a fixed quantity at a discounted strike at each fixing until a knock-out above spot is hit, but buy double (or more) when spot is below the strike","Receive a fixed coupon each quarter until the underlying rises above its initial level","Sell the underlying at the monthly average price with no downside","Receive the difference between realised and implied variance"],a:0,ex:"The discount is paid for by the client selling leveraged puts. Gains are capped by the knock-out while losses on the geared leg are large, hence the 2008 nickname 'I kill you later'. A decumulator is the selling version."},
+ {id:'q15',t:'struct',type:'mcq',q:"In a TARF (target redemption forward), what ends the trade early?",o:["The client's accumulated gains at fixings reaching a pre-set target","The client's accumulated losses reaching a stop-loss","Spot touching a barrier once","The first fixing at which spot is below the strike"],a:0,ex:"Gains are capped by the target while losses are open-ended and often leveraged (for example 2x notional when out of the money). Corporates use TARFs to hedge FX at a better rate than the forward. Pricing needs Monte Carlo with a smile-consistent model."},
+ {id:'q16',t:'struct',type:'open',q:"Describe how a typical worst-of autocallable on three equity indices works: coupons, autocall dates, and what happens at maturity if markets fall. Who is long and short what, and why does correlation matter?",m:"Investor buys a note or swap from the bank. Periodic coupons, often conditional on the worst index staying above a coupon barrier, sometimes with memory. On observation dates, if all indices are at or above the autocall level (often 100%), it redeems early at par plus coupon. If never called and the worst index ends below the knock-in barrier (say 60%), the investor loses one for one on the worst performer, because they have sold a down-and-in put on the worst-of. Investor is short vol and long correlation (low correlation makes the worst performer worse); the issuing bank is long that put, so short correlation, and hedges delta, vega, dividends and correlation.",kw:["coupon","autocall|called|early redemption|redeem early|redeems early|knock out|knock-out","worst","barrier|knock-in|knock in|60","put","capital|principal|lose|loss","correlation","short vol|short volatility|short vega|sold vol|selling vol"]},
+ {id:'q17',t:'mrisk',type:'mcq',q:"Under FRTB, banks moved from 99% VaR to 97.5% Expected Shortfall. What is the key difference?",o:["ES averages the losses beyond the cut-off, so it reflects how bad the tail is, not just where it starts","ES uses a higher confidence level, so it is always larger","ES ignores fat tails","ES is for credit risk, VaR for market risk"],a:0,ex:"VaR is a quantile and says nothing about losses beyond it. ES is the average loss in the tail. Under a normal distribution 97.5% ES is close to 99% VaR; with fat tails ES is larger."},
+ {id:'q18',t:'mrisk',type:'mcq',q:"What does historical VaR (HVaR) do?",o:["Revalues today's portfolio under each actual daily market move from a look-back window (say 250 or 500 days) and reads the loss at the chosen percentile","Assumes normal returns and uses a covariance matrix","Measures the worst loss the firm has ever had","Projects exposure to a counterparty over a trade's life"],a:0,ex:"No distribution assumption, and real fat tails and correlations from the window. Weaknesses: only as good as the window, and slow to react. Many CCPs now margin with filtered historical simulation VaR instead of older SPAN-style models."},
+ {id:'q19',t:'ccr',type:'mcq',q:"A bank reports a 95% PFE of 12m on a 10-year uncollateralised swap with a corporate. What does that mean?",o:["At a future date there is a 5% chance the swap's positive value to the bank, which it would lose if the corporate defaulted, exceeds 12m","The bank expects to lose 12m on the swap","The swap's 1-day 95% VaR is 12m","The corporate must post 12m of initial margin"],a:0,ex:"PFE is a high quantile of the simulated exposure distribution over the trade's life. EE is the average positive exposure at each date; EPE averages EE over time. CVA is built from EE."},
+ {id:'q20',t:'ccr',type:'mcq',q:"CVA is best described as:",o:["The market value of counterparty default risk: roughly LGD x the sum over time of discounted expected exposure x default probability","The bank's own default risk priced into its liabilities","The cost of funding uncollateralised derivatives","A regulatory capital charge for market risk"],a:0,ex:"The other answers describe DVA, FVA and capital. Together they form XVA: CVA, DVA, FVA, MVA (funding initial margin) and KVA (cost of capital)."},
+ {id:'q21',t:'ccr',type:'open',q:"Why would a bank charge an uncollateralised corporate much more for a 10-year EUR/USD cross-currency swap than for a 1-year EUR/USD forward of the same notional? Use any concepts you know.",m:"The cross-currency swap re-exchanges notionals at maturity, so FX moves over 10 years create large exposure that grows with time and peaks late; the forward's exposure is small and short. Higher EE and PFE mean higher CVA. Uncollateralised, so FVA for funding the hedge collateral, KVA for capital held for 10 years (SA-CCR, CVA capital), credit line usage, and possible wrong-way risk.",kw:["notional|principal","exposure|pfe|potential future","longer|maturity|10 year|ten year|time","cva|credit valuation|counterparty|default","fva|funding","kva|capital|sa-ccr|saccr","collateral|csa","wrong-way|wrong way"]},
+ {id:'q22',t:'margin',type:'mcq',q:"What is ISDA SIMM?",o:["A standard sensitivity-based model that firms in scope of the uncleared margin rules use to calculate initial margin on bilateral derivatives","The model exchanges use to margin futures","An accounting standard for derivatives","A model for CVA capital"],a:0,ex:"SIMM takes delta, vega and curvature sensitivities in standard buckets and applies prescribed risk weights and correlations. Both parties compute it and reconcile. Phase 6 of the uncleared margin rules (2022) brought many buy-side firms into scope."},
+ {id:'q23',t:'margin',type:'mcq',q:"Variation margin versus initial margin:",o:["VM settles the daily change in mark-to-market; IM is extra collateral sized to cover potential losses over the close-out period if a party defaults","IM is paid once at inception and never changes; VM is paid at maturity","They are the same thing","VM covers credit risk, IM covers operational risk"],a:0,ex:"IM covers the margin period of risk (typically 10 days bilaterally, shorter at CCPs), is segregated, and is recalculated daily."},
+ {id:'q24',t:'val',type:'mcq',q:"A bank values a 7-year worst-of equity basket option using a correlation it cannot observe in the market. Under IFRS 13 the derivative is most likely:",o:["Level 3","Level 2","Level 1","Not fair valued"],a:0,ex:"Level 1 is a quoted price in an active market, Level 2 a model with observable inputs, Level 3 a model with significant unobservable inputs. Level 3 brings day-one P&L deferral, extra disclosure, independent price verification and consensus pricing."},
+ {id:'q25',t:'clients',type:'mcq',q:"Which client is most likely to hold a book of long-dated inflation swaps and receiver swaptions?",o:["A UK defined-benefit pension scheme running liability-driven investment","A commodity trading house","A corporate treasurer hedging export revenue","A volatility arbitrage hedge fund"],a:0,ex:"Pension liabilities rise when long rates fall and inflation rises. Receiving fixed (swaps or receiver swaptions) and receiving inflation hedge both. These books need curve, inflation and swaption vol data, plus VaR and stress tests such as the 2022 gilt crisis."}
+];
+
+/* ---------- storage: everything lives on this device ---------- */
+const NS='dto:';
+let storageFull=false;
+function lget(k){try{return JSON.parse(localStorage.getItem(NS+k)||'null')}catch(e){return null}}
+function lset(k,v){try{localStorage.setItem(NS+k,JSON.stringify(v));return true}catch(e){storageFull=true;return false}}
+const blankDiag=()=>({stage:'intro',rounds:[],cur:0,idx:0,grades:{},pgrades:{},notes:[]});
+const blankProfile=()=>({self:SELF_DEFAULT,depth:3,scores:{},summary:'',strengths:[],gaps:[],log:[],diag:blankDiag()});
+function norm(p){p=Object.assign(blankProfile(),p||{});p.diag=Object.assign(blankDiag(),p.diag||{});['strengths','gaps','log'].forEach(k=>{if(!Array.isArray(p[k]))p[k]=[]});return p}
+const SET=Object.assign({key:'',quality:'standard',buffer:4,spend:0,hideInstall:false},lget('settings')||{});
+const S={profile:norm(lget('profile')),plan:lget('plan')||{items:[]}};
+if(!Array.isArray(S.plan.items))S.plan.items=[];
+const L={};let drafts=lget('drafts')||{};const ui=lget('ui')||{};
+let Q=Array.isArray(lget('queue'))?lget('queue'):[];
+let view=ui.view||'map',curId=ui.curId||null,busy=null,lastErr=null,needRender=false,pumping=false,pfCtl=null,pfBlock=0,speaking=false,chartRO=null,dTimer=null;
+const P=()=>S.profile;
+const item=id=>S.plan.items.find(i=>i.id===id);
+const saveProfile=()=>lset('profile',S.profile),savePlan=()=>lset('plan',S.plan),saveSet=()=>lset('settings',SET),saveLesson=d=>lset('lesson:'+d.id,d),saveQ=()=>lset('queue',Q);
+const saveUI=()=>lset('ui',{view,curId});
+function saveDrafts(){clearTimeout(dTimer);dTimer=setTimeout(()=>lset('drafts',drafts),400)}
+function getLesson(id){if(!L[id]){L[id]=Object.assign({id,level:P().depth||3,content:null,prev:null,qa:[],test:null},lget('lesson:'+id)||{});if(!Array.isArray(L[id].qa))L[id].qa=[]}return L[id]}
+function logIt(s){const p=P();p.log.push(s);if(p.log.length>30)p.log=p.log.slice(-30)}
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+
+/* ---------- Claude, called directly with the learner's own API key ---------- */
+const API='https://api.anthropic.com/v1/messages';
+const PRICE={'claude-opus-5-5':[4,20],'claude-sonnet-5-5':[2,10]};
+const RULES='Style: British English. Never use em dashes; use commas, colons, brackets or full stops instead. Be technically precise, and say where conventions differ by asset class or market. Do not make claims about specific vendors or their products. Focus on understanding instruments, risk and what clients hold and need, not on sales technique.';
+const SYS='You are an expert in cross-asset derivatives, exotics and financial risk, and a patient, precise tutor. '+RULES;
+const modelFor=heavy=>SET.quality==='best'&&heavy?'claude-opus-5-5':'claude-sonnet-5-5';
+const online=()=>navigator.onLine!==false;
+const canAI=()=>!!SET.key&&online();
+async function claude(messages,{max=6000,heavy=false,onText,signal}={}){
+ if(!SET.key)throw {code:'nokey'};
+ const model=modelFor(heavy);let res;
+ try{res=await fetch(API,{method:'POST',signal,headers:{'content-type':'application/json','x-api-key':SET.key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+  body:JSON.stringify({model,max_tokens:max,stream:true,system:SYS,messages:typeof messages==='string'?[{role:'user',content:messages}]:messages})})}
+ catch(e){throw e&&e.name==='AbortError'?{code:'abort'}:{code:'net'}}
+ if(!res.ok){let msg='';try{const j=await res.json();msg=(j.error&&j.error.message)||''}catch(e){}
+  throw {code:res.status===401||res.status===403?'badkey':res.status===429?'rate_limited':res.status>=500?'overloaded':'api',message:msg||('Claude API error '+res.status)}}
+ const rd=res.body.getReader(),dec=new TextDecoder();let buf='',text='',stop=null,inT=0,outT=0;
+ try{for(;;){const {done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true}).replace(/\r/g,'');let i;
+   while((i=buf.indexOf('\n\n'))>=0){const ev=buf.slice(0,i);buf=buf.slice(i+2);const line=ev.split('\n').find(l=>l.startsWith('data:'));if(!line)continue;
+    let d;try{d=JSON.parse(line.slice(5))}catch(e){continue}
+    if(d.type==='content_block_delta'&&d.delta&&d.delta.type==='text_delta'){text+=d.delta.text;if(onText)onText(text)}
+    else if(d.type==='message_start'){if(d.message&&d.message.usage)inT=d.message.usage.input_tokens||0}
+    else if(d.type==='message_delta'){if(d.delta)stop=d.delta.stop_reason;if(d.usage)outT=d.usage.output_tokens||outT}
+    else if(d.type==='error'){throw {code:d.error&&d.error.type==='overloaded_error'?'overloaded':'api',message:(d.error&&d.error.message)||'Claude API error'}}}}}
+ catch(e){if(e&&e.code)throw e;throw e&&e.name==='AbortError'?{code:'abort'}:{code:'net'}}
+ finally{const p=PRICE[model]||[2,10];SET.spend=(SET.spend||0)+(inT*p[0]+outT*p[1])/1e6;saveSet()}
+ return {text,stop}}
+function parseJSON(t){t=fixDash(t);const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<=a)throw new Error('no json');return JSON.parse(t.slice(a,b+1),(k,v)=>typeof v==='string'?fixDash(v):v)}
+async function askJSON(prompt,{onProgress,...o}={}){for(let i=0;i<2;i++){const r=await claude(prompt+(i?'\n\nKeep every field shorter than before so the whole JSON fits.':'')+'\n\nReply with the JSON object only: no prose before or after, no code fences.',{...o,onText:onProgress});
+ try{return parseJSON(r.text)}catch(e){if(i)throw {code:'api',message:'Claude sent an answer the app could not read.'}}}}
+function errText(e){const c=e&&e.code;
+ return c==='nokey'?'Add your Anthropic API key in Settings so Claude can grade and write lessons.':c==='badkey'?'Your API key was rejected. Check it in Settings.':c==='rate_limited'?'The API is rate limiting you. The app will retry shortly.':c==='overloaded'?'Claude is overloaded right now. The app will retry shortly.':c==='net'?'No connection.':(e&&e.message)||'Something went wrong.'}
+function prog(msg){if(busy)busy.msg=msg;const e=$('#worktxt');if(e)e.textContent=msg}
+
+/* ---------- prompts ---------- */
+const topicList=()=>TOPICS.map(t=>t.id+': '+t.name).join('\n');
+function brief(){const p=P();const sc=TOPICS.filter(t=>p.scores[t.id]).map(t=>`${t.name} ${p.scores[t.id].score} (${p.scores[t.id].confidence||'?'} confidence)`).join('; ');
+ return `LEARNER (their own description)
+${p.self}
+
+ROLE CONTEXT
+New derivatives sales specialist at a market data and analytics provider: market data, independent valuations, and a pricing and risk analytics platform where clients load and analyse their own portfolios, cross-asset (FX, rates, credit, equities, commodities). Talks often to heads of risk, quants, traders and portfolio managers at banks, hedge funds, asset managers, insurers, pension funds and corporates. Wants deep technical understanding of what clients hold and need, not sales training.${sc?'\n\nASSESSED MASTERY (0 to 100)\n'+sc:''}${p.summary?'\n\nASSESSMENT SUMMARY\n'+p.summary:''}${p.log.length?'\n\nRECENT HISTORY\n'+p.log.slice(-10).join('\n'):''}`}
+function diagReport(){const d=P().diag,out=[];d.rounds.forEach((r,ri)=>r.qs.forEach(q=>{const a=r.ans[q.id]||{};let s=`[${q.id}] round ${ri+1}, topic ${q.t}, ${q.type==='mcq'?'MULTIPLE CHOICE':'OPEN'}: ${q.q}`;
+ if(q.type==='mcq')s+=`\n  Correct answer: ${q.o[q.a]}\n  Learner: ${a.c==null?'not answered':a.c==='idk'?IDK:a.c===q.a?'correct':'wrong, chose "'+q.o[a.c]+'"'}`;
+ else{const g=d.grades[q.id];s+=`\n  A strong answer covers: ${q.m||''}\n  Learner wrote: ${a.c==='text'?a.x:IDK}\n  ${g?'Already graded '+g.score+'/4':'Not graded yet'}`}
+ out.push(s)}));return out.join('\n\n')}
+const GRADE_SCALE='Score open answers 0 to 4: 0 no understanding or "'+IDK+'", 1 fragments, 2 partly right with important gaps or errors, 3 mostly right, 4 complete and precise. Answers are often dictated by voice, so ignore transcription slips and grammar. Feedback: 2 or 3 sentences in second person saying what was right, what was missing or wrong, and the correct idea.';
+const KW_RULE='For every open question also give "kw": 5 to 8 key ideas a strong answer must mention, each written as short lowercase alternatives separated by | (for example "short vega|short vol|vega loss"). The app uses them to mark answers offline.';
+function promptNext(){return `You are running an adaptive diagnostic of one learner in cross-asset derivatives, exotics and financial risk.
+
+${brief()}
+
+TOPICS (id: name)
+${topicList()}
+
+RESULTS SO FAR
+${diagReport()}
+
+Tasks:
+1. Grade every open answer marked "Not graded yet". ${GRADE_SCALE}
+2. Estimate mastery for every topic id, 0 to 100, with confidence low, medium or high. "${IDK}" is honest evidence of a gap.
+3. Write the next round: 10 questions that most reduce your uncertainty about this learner. Where a topic was answered wrongly or with "${IDK}", step down a level to find where knowledge stops. Where it was answered well, step up a level. Spend more questions on low-confidence topics. At least 3 must be open questions answered in the learner's own words. Multiple choice: exactly 4 options, one clearly correct, plausible distractors, vary the position of the correct answer, no "${IDK}" option (the app adds one), and a short explanation. Do not repeat earlier questions. Technical, not commercial. ${KW_RULE}
+
+Return JSON in exactly this shape:
+{"grades":[{"id":"q3","score":2,"feedback":"..."}],"topics":{"vol":{"score":55,"confidence":"medium"}},"notes":"2 or 3 sentences on what the evidence shows","next":[{"t":"fx","type":"mcq","q":"...","o":["...","...","...","..."],"a":2,"ex":"..."},{"t":"ccr","type":"open","q":"...","m":"key points a strong answer covers","kw":["...|...","..."]}]}`}
+function promptFinish(skip){return `${skip?'The learner skipped the diagnostic, so work from their own description only and mark every confidence low.':'You have just run an adaptive diagnostic on one learner.'} Grade any ungraded open answers, give final mastery per topic, and design a personal learning plan.
+
+${brief()}
+
+TOPICS (id: name)
+${topicList()}
+${skip?'':'\nRESULTS\n'+diagReport()+'\n'}
+${GRADE_SCALE}
+
+Plan requirements:
+- 16 to 22 lessons of 10 to 25 minutes, ordered so each builds on earlier ones.
+- Skip what the learner clearly knows. Refresh foundations only where the evidence shows a gap. Spend most lessons on gaps.
+- Cover, unless clearly mastered: vol surface conventions by asset class and higher-order Greeks; commodity derivatives (futures curves, Black-76, Asian and spread options, seasonality); barriers and digitals; autocallables (Phoenix, memory coupons, worst-of, knock-in put, correlation); accumulators and decumulators; TARFs and their leveraged and pivot variants; market risk (sensitivities, P&L explain, historical, parametric and Monte Carlo VaR, expected shortfall, stress testing, FRTB basics); counterparty risk (EE, EPE, PFE, netting, collateral, SA-CCR); XVA (CVA, DVA, FVA, MVA, KVA); margin (variation versus initial margin, ISDA SIMM, uncleared margin rules, CCP margin models including historical VaR); valuation control (IPV, fair value levels, model risk); who holds what across client types and what they need to compute.
+- Add anything else this learner needs to talk credibly with heads of risk and trading desks.
+- Choose the default depth from 1 to 5: ${[1,2,3,4,5].map(n=>n+' '+DEPTH[n]+' ('+DHELP[n]+')').join('; ')}.
+
+Return JSON in exactly this shape:
+{"grades":[{"id":"R2q4","score":3,"feedback":"..."}],"topics":{"vol":{"score":60,"confidence":"high"}},"summary":"4 to 6 sentences in second person, direct and specific","strengths":["..."],"gaps":["..."],"depth":3,"plan":[{"t":"cmdty","title":"...","goal":"one-sentence objective","why":"one sentence linking to the diagnostic","min":15}]}`}
+function lessonText(c){return [c.title,c.hook,...c.sections.map(s=>s.heading+'\n'+s.body),c.example?'Example: '+c.example.title+'\n'+c.example.body:'',c.who?'Who holds it: '+c.who:''].join('\n\n').slice(0,12000)}
+function promptLesson(it,lvl,fb,doc){const done=S.plan.items.filter(i=>i.status==='done'&&i.id!==it.id).map(i=>i.title);
+ const qa=(doc.qa||[]).filter(x=>x.a).slice(-4).map(x=>'- '+x.q).join('\n');
+ const fbt=fb&&doc.content?`\nFEEDBACK\nThe learner read a version at depth ${doc.level} and found it ${fb==='simpler'?'too complex':'too basic'}. Rewrite it ${fb==='simpler'?'in simpler English: shorter sentences, more intuition and analogies, fewer formulas, every term defined':'with more depth: more technical detail, formulas, model choices and their limits, edge cases, and how desks and risk managers handle it'}. Keep the same coverage. Previous outline: ${doc.content.sections.map(s=>s.heading).join(' | ')}.\n`:'';
+ return `Write one lesson for this learner.
+
+${brief()}
+
+LESSON
+Title: ${it.title}
+Topic: ${tName(it.t)}
+Objective: ${it.goal||it.title}
+${it.why?'Why this learner needs it: '+it.why+'\n':''}Already completed: ${done.length?done.join('; '):'none yet'}
+Depth: ${lvl} of 5, ${DEPTH[lvl]}: ${DHELP[lvl]}
+${qa?'Questions the learner asked on an earlier version:\n'+qa+'\n':''}${fbt}
+Cover the objective fully at that depth: what the product or measure is, how it is priced or computed, what market data it needs (curves, vol surfaces, correlations, fixings, credit spreads and so on), its main risks and sensitivities, and who holds it and why. Use concrete numbers and one worked example. About ${600+300*lvl} words in total.
+
+Return JSON in exactly this shape:
+{"title":"...","hook":"1 or 2 sentences on why this matters","sections":[{"heading":"...","body":"..."}],"example":{"title":"...","body":"..."},"chart":null,"who":"...","terms":[{"t":"term","d":"definition"}],"takeaways":["..."]}
+
+Field rules: 4 to 7 sections. In body text separate paragraphs with a blank line, start bullet lines with "- ", mark key terms with **bold**, and write formulas in plain text (for example PV = N x DF x (F - K)). "who" is a short paragraph on who holds this, why, and what they need to calculate. 5 to 10 terms. 3 to 6 takeaways. "chart": include one whenever a picture helps (a payoff at maturity, a P&L profile, an exposure profile over time, a curve, a smile), shaped {"title":"...","x":"x-axis label with units","y":"y-axis label with units","series":[{"name":"...","points":[[x,y],[x,y]]}]} with 1 to 3 series of 5 to 60 numeric points each; otherwise null.`}
+function promptTest(doc){return `Write an end-of-lesson test for this learner.
+
+${brief()}
+
+LESSON (depth ${doc.level} of 5)
+${lessonText(doc.content)}
+
+Write 6 questions: 4 multiple choice, then 2 open questions answered in the learner's own words. Test understanding rather than recall of wording: small scenarios, numbers, "what happens if", "which risk dominates", "who would hold this and why". Technical, not commercial. Pitch them at depth ${doc.level} of 5. Multiple choice: exactly 4 options, one clearly correct, plausible distractors, vary the position of the correct answer, and a short explanation. Open: list the key points a strong answer covers. ${KW_RULE}
+
+Return JSON in exactly this shape:
+{"qs":[{"type":"mcq","q":"...","o":["...","...","...","..."],"a":1,"ex":"..."},{"type":"open","q":"...","m":"...","kw":["...|...","..."]}]}`}
+function promptGrade(doc){const T=doc.test;const items=T.qs.map(q=>{const a=T.ans[q.id]||{};
+ if(q.type==='mcq')return `[${q.id}] MULTIPLE CHOICE: ${q.q}\nCorrect: ${q.o[q.a]}\nLearner: ${a.c==='idk'||a.c==null?IDK:a.c===q.a?'correct':'wrong, chose "'+q.o[a.c]+'"'}`;
+ return `[${q.id}] OPEN: ${q.q}\nA strong answer covers: ${q.m}\nLearner wrote: ${a.c==='text'?a.x:IDK}`}).join('\n\n');
+ return `Grade this end-of-lesson test on "${doc.content.title}" (depth ${doc.level} of 5).
+
+${items}
+
+${GRADE_SCALE} Then give advice: 2 or 3 sentences on what to review, using the multiple choice results too.
+
+Return JSON in exactly this shape:
+{"grades":[{"id":"t5","score":3,"feedback":"..."}],"advice":"..."}`}
+const qaContext=doc=>`Answer the learner's questions about the lesson below at depth ${doc.level} of 5 (${DEPTH[doc.level]}) unless they ask otherwise. Be concise, under 250 words unless asked for more, and use concrete numbers. Plain text; "- " bullets and **bold** are allowed.
+
+${brief()}
+
+LESSON
+${lessonText(doc.content)}`;
+
+/* ---------- cleaning and offline marking ---------- */
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function cleanQs(arr,prefix){return (Array.isArray(arr)?arr:[]).map(q=>{if(!q||typeof q.q!=='string'||!q.q.trim())return null;const t=TMAP[q.t]?q.t:'custom';
+ if(q.type==='mcq'){if(!Array.isArray(q.o)||q.o.length!==4||!(+q.a>=0&&+q.a<4))return null;return {t,type:'mcq',q:q.q,o:q.o.map(String),a:Math.floor(+q.a),ex:String(q.ex||'')}}
+ return {t,type:'open',q:q.q,m:String(q.m||''),kw:(Array.isArray(q.kw)?q.kw:[]).map(String).filter(Boolean).slice(0,10)}}).filter(Boolean).map((q,i)=>({...q,id:prefix+(i+1),p:q.type==='mcq'?shuffle([0,1,2,3]):null}))}
+function cleanChart(c){if(!c||!Array.isArray(c.series))return null;
+ const series=c.series.slice(0,3).map(s=>({name:String((s&&s.name)||''),points:(s&&Array.isArray(s.points)?s.points:[]).filter(p=>Array.isArray(p)&&Number.isFinite(+p[0])&&Number.isFinite(+p[1])).map(p=>[+p[0],+p[1]]).sort((a,b)=>a[0]-b[0]).slice(0,200)})).filter(s=>s.points.length>=2);
+ return series.length?{title:String(c.title||''),x:String(c.x||''),y:String(c.y||''),series}:null}
+function cleanLesson(j){if(!j||!Array.isArray(j.sections))return null;const sections=j.sections.filter(s=>s&&s.heading&&s.body).map(s=>({heading:String(s.heading),body:String(s.body)}));if(sections.length<2)return null;
+ return {title:String(j.title||''),hook:String(j.hook||''),sections,example:j.example&&j.example.body?{title:String(j.example.title||'Worked example'),body:String(j.example.body)}:null,chart:cleanChart(j.chart),who:String(j.who||''),
+  terms:(Array.isArray(j.terms)?j.terms:[]).filter(x=>x&&x.t).map(x=>({t:String(x.t),d:String(x.d||'')})),takeaways:(Array.isArray(j.takeaways)?j.takeaways:[]).map(String)}}
+const arrS=a=>(Array.isArray(a)?a:[]).map(String);
+function applyGrades(arr){const d=P().diag;(Array.isArray(arr)?arr:[]).forEach(g=>{if(g&&g.id)d.grades[g.id]={score:Math.round(clamp(g.score,0,4)),feedback:String(g.feedback||'')}})}
+function applyTopics(o){if(!o||typeof o!=='object')return;TOPICS.forEach(t=>{const v=o[t.id];if(v&&Number.isFinite(+v.score))P().scores[t.id]={score:Math.round(clamp(v.score,0,100)),confidence:['low','medium','high'].includes(v.confidence)?v.confidence:'medium'}})}
+const normTxt=s=>String(s||'').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9%\s-]/g,' ').replace(/-/g,' ').replace(/\s+/g,' ').trim();
+const reEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+function hasPhrase(t,ph){const ws=normTxt(ph).split(' ').filter(Boolean);return ws.length>0&&ws.every(w=>{const st=w.length>5?w.slice(0,Math.max(4,w.length-3)):w;return new RegExp('(^|\\s)'+reEsc(st)).test(t)})}
+function kwGrade(text,kws){const t=normTxt(text),hits=[],miss=[];(kws||[]).forEach(k=>{const alts=String(k).split('|');(alts.some(a=>hasPhrase(t,a))?hits:miss).push(alts[0].trim())});
+ const f=kws&&kws.length?hits.length/kws.length:0;return {score:f>=.8?4:f>=.6?3:f>=.35?2:f>0?1:0,hits,miss,n:(kws||[]).length}}
+const kwNote=g=>g.n?`Offline keyword check: ${g.hits.length} of ${g.n} key ideas found.${g.hits.length?' Covered: '+g.hits.join(', ')+'.':''}${g.miss.length?' Not mentioned: '+g.miss.join(', ')+'.':''}`:'No offline keywords for this question; Claude grades it when you are online.';
+
+/* ---------- the queue: every Claude task waits here until there is signal ---------- */
+const jobKey=(k,a)=>k+':'+JSON.stringify(a||{});
+const queued=(k,a)=>Q.some(j=>jobKey(j.k,j.a)===jobKey(k,a));
+function enqueue(k,a){if(!queued(k,a)){Q.push({k,a:a||{},tries:0,err:''});saveQ()}lastErr=null;if(pfCtl)pfCtl.abort();status();pump()}
+async function pump(){if(pumping)return;pumping=true;
+ try{while(canAI()){const j=Q[0];
+   if(!j){let did=false;try{did=await prefetchOne()}catch(e){did=false}if(!did)break;continue}
+   try{await RUN[j.k](j.a);Q.shift();saveQ()}
+   catch(e){busy=null;if(e.code==='net'||e.code==='abort')break;j.tries++;j.err=errText(e);saveQ();
+    if(e.code==='nokey'||e.code==='badkey'){lastErr={msg:j.err};break}
+    if((e.code==='rate_limited'||e.code==='overloaded')&&j.tries<5){status();await sleep(15000*j.tries);continue}
+    if(j.tries>=2){Q.shift();saveQ();lastErr={msg:j.err+' That task was dropped; you can start it again.'}}}
+   busy=null;status()}}
+ finally{pumping=false;busy=null;status();softRender()}}
+async function prefetchOne(){if(Date.now()<pfBlock)return false;
+ const its=S.plan.items.filter(i=>i.status!=='done').slice(0,SET.buffer);
+ for(const it of its){const d=getLesson(it.id);const k=!d.content?'lesson':!d.test?'test':null;if(!k)continue;
+  pfCtl=new AbortController();
+  try{await RUN[k]({id:it.id},pfCtl.signal);return true}
+  catch(e){if(e.code==='abort')return true;if(e.code==='net')throw e;pfBlock=Date.now()+300000;return false}
+  finally{pfCtl=null;busy=null}}
+ return false}
+const idxOf=id=>S.plan.items.findIndex(i=>i.id===id)+1;
+const RUN={
+ async nextround(){const d=P().diag,n=d.rounds.length+1;busy={kind:'diag',short:'Writing round '+n,msg:'Claude is reading your answers…'};status();renderIf(v=>v==='diag');
+  const j=await askJSON(promptNext(),{max:8000,onProgress:t=>prog(t.includes('"next"')?`Writing round ${n}: ${count(t.slice(t.indexOf('"next"')),'"type"')} questions so far`:'Grading your written answers and scoring each topic…')});
+  const qs=cleanQs(j.next,'R'+n+'q');if(qs.length<3)throw {code:'api',message:'Claude did not send enough questions.'};
+  applyGrades(j.grades);applyTopics(j.topics);if(j.notes)d.notes.push(String(j.notes));
+  d.rounds.push({qs,ans:{}});d.cur=d.rounds.length-1;d.idx=0;d.stage='q';saveProfile();renderIf(v=>v==='diag'||v==='map')},
+ async finish(a){const d=P().diag,p=P();busy={kind:'diag',short:'Building your plan',msg:'Grading your answers and scoring each topic…'};status();renderIf(v=>v==='diag');
+  const j=await askJSON(promptFinish(!!a.skip),{max:10000,heavy:true,onProgress:t=>prog(t.includes('"plan"')?`Writing your plan: ${count(t.slice(t.indexOf('"plan"')),'"title"')} lessons so far`:'Grading your answers and scoring each topic…')});
+  const fresh=(Array.isArray(j.plan)?j.plan:[]).filter(x=>x&&x.title).map((x,i)=>({id:'L'+Date.now().toString(36)+i,t:TMAP[x.t]?x.t:'custom',title:String(x.title),goal:String(x.goal||''),why:String(x.why||''),min:Math.round(clamp(x.min||15,5,45)),status:'todo',score:null}));
+  if(fresh.length<5)throw {code:'api',message:'The plan came back incomplete.'};
+  applyGrades(j.grades);applyTopics(j.topics);p.summary=String(j.summary||'');p.strengths=arrS(j.strengths);p.gaps=arrS(j.gaps);if(+j.depth>=1&&+j.depth<=5)p.depth=Math.round(+j.depth);
+  const keep=S.plan.items.filter(i=>i.status!=='todo');S.plan.items=[...keep,...fresh.filter(f=>!keep.some(k=>k.title.toLowerCase()===f.title.toLowerCase()))];
+  d.stage='done';logIt(a.skip?'Plan built from self-description':`Diagnostic finished after ${d.rounds.length} rounds`);savePlan();saveProfile();renderIf(v=>v==='diag'||v==='map'||v==='plan')},
+ async lesson(a,signal){const it=item(a.id);if(!it)return;const doc=getLesson(a.id);if(doc.content&&!a.fb)return;
+  const lvl=a.lvl||(doc.content?doc.level:P().depth),n=idxOf(a.id);
+  busy={kind:'lesson',id:a.id,short:`Writing lesson ${n}`,msg:a.fb?'Claude is rewriting this lesson…':'Claude is writing this lesson…'};status();renderIf(v=>v==='lesson'&&curId===a.id);
+  const j=await askJSON(promptLesson(it,lvl,a.fb,doc),{max:12000,heavy:true,signal,onProgress:t=>prog(`Writing lesson ${n} at depth ${lvl}: ${count(t,'"heading"')} sections so far`)});
+  const c=cleanLesson(j);if(!c)throw {code:'api',message:'The lesson came back incomplete.'};
+  if(doc.content)doc.prev={level:doc.level,content:doc.content};const old=doc.level;doc.content=c;doc.level=lvl;
+  if(a.fb){logIt(`"${it.title}": found depth ${old} ${fb2(a.fb)}, rewritten at ${lvl}`);if(doc.test&&!doc.test.result)doc.test=null}
+  saveLesson(doc);saveProfile();renderIf(v=>(v==='lesson'&&curId===a.id)||v==='plan')},
+ async test(a,signal){const doc=getLesson(a.id);if(!doc.content)return;if(doc.test&&!a.force)return;const n=idxOf(a.id);
+  busy={kind:'test',id:a.id,short:`Writing test ${n}`,msg:'Claude is writing your test…'};status();renderIf(v=>v==='lesson'&&curId===a.id);
+  const j=await askJSON(promptTest(doc),{max:6000,signal,onProgress:t=>prog(`Writing your test: ${count(t,'"type"')} of 6 questions`)});
+  const qs=cleanQs(j.qs,'t');if(qs.length<4)throw {code:'api',message:'The test came back incomplete.'};
+  doc.test={qs,ans:{},result:null};saveLesson(doc);renderIf(v=>(v==='lesson'&&curId===a.id)||v==='plan')},
+ async grade(a){const doc=getLesson(a.id),T=doc.test;if(!T||!T.result||!T.result.provisional)return;
+  busy={kind:'grade',id:a.id,short:'Regrading a test',msg:'Claude is regrading your written answers…'};status();renderIf(v=>v==='lesson'&&curId===a.id);
+  const g=await askJSON(promptGrade(doc),{max:4000});const grades={};
+  (Array.isArray(g.grades)?g.grades:[]).forEach(x=>{if(x&&x.id)grades[x.id]={score:Math.round(clamp(x.score,0,4)),feedback:String(x.feedback||'')}});
+  finalizeTest(doc,grades,String(g.advice||''),false);renderIf(v=>v==='lesson'&&curId===a.id||v==='plan'||v==='map')},
+ async ask(a){const doc=getLesson(a.id),x=doc.qa[a.n];if(!x||x.a)return;busy={kind:'ask',id:a.id,n:a.n,short:'Answering a question'};status();renderIf(v=>v==='lesson'&&curId===a.id);
+  const msgs=[{role:'user',content:qaContext(doc)},{role:'assistant',content:'Understood. Ask me anything about this lesson.'}];
+  doc.qa.slice(0,a.n).filter(y=>y.a).slice(-6).forEach(y=>{msgs.push({role:'user',content:y.q});msgs.push({role:'assistant',content:y.a})});msgs.push({role:'user',content:x.q});
+  const r=await claude(msgs,{max:1500,onText:t=>{const e=document.getElementById('qa_'+a.n);if(e)e.innerHTML=md(fixDash(t))}});
+  x.a=fixDash(r.text);logIt(`Asked on "${item(a.id)?item(a.id).title:''}": ${x.q.slice(0,140)}`);saveLesson(doc);saveProfile();renderIf(v=>v==='lesson'&&curId===a.id)}
+};
+const fb2=f=>f==='simpler'?'too complex':'too basic';
+function finalizeTest(doc,grades,advice,prov){const T=doc.test,it=item(doc.id);let pts=0;
+ T.qs.forEach(q=>{const a=T.ans[q.id]||{};if(q.type==='mcq'){if(a.c===q.a)pts++}else if(a.c==='text')pts+=(grades[q.id]?grades[q.id].score:0)/4});
+ const pct=Math.round(pts/T.qs.length*100);T.result={pct,grades,advice,provisional:prov,at:Date.now()};
+ if(it){it.status='done';it.score=pct;it.prov=prov;if(!prov){const sc=P().scores[it.t];if(TMAP[it.t])P().scores[it.t]={score:sc?Math.round(sc.score*.6+pct*.4):pct,confidence:'medium'};logIt(`"${it.title}" test: ${pct}% at depth ${doc.level}`)}}
+ P().depth=doc.level;saveLesson(doc);savePlan();saveProfile()}
+
+/* ---------- markdown-lite, always escaped first ---------- */
+function inl(s){return esc(s).replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/`([^`]+)`/g,'<code>$1</code>')}
+function md(s){let h='',list=null;const close=()=>{if(list){h+='</'+list+'>';list=null}};
+ for(const raw of String(s||'').split('\n')){const l=raw.trim();let m;if(!l){close();continue}
+  if((m=l.match(/^[-*•]\s+(.*)/))){if(list!=='ul'){close();h+='<ul>';list='ul'}h+='<li>'+inl(m[1])+'</li>'}
+  else if((m=l.match(/^\d+[.)]\s+(.*)/))){if(list!=='ol'){close();h+='<ol>';list='ol'}h+='<li>'+inl(m[1])+'</li>'}
+  else if((m=l.match(/^#{1,4}\s+(.*)/))){close();h+='<h4>'+inl(m[1])+'</h4>'}
+  else{close();h+='<p>'+inl(l)+'</p>'}}
+ close();return h}
+
+/* ---------- shared bits ---------- */
+const work=msg=>`<div class="work" role="status"><span class="spin"></span><span id="worktxt">${esc(msg)}</span></div>`;
+const errBox=()=>lastErr?`<div class="err" role="alert"><span>${esc(lastErr.msg)}</span>${/API key/.test(lastErr.msg)?'<button class="btn" data-act="go" data-v="set">Open Settings</button>':''}</div>`:'';
+const kb='<p class="kbhint">Tap the microphone on the keyboard to dictate. On recent iPads it works offline too.</p>';
+function waitNote(what){if(!SET.key)return `<div class="note"><p><b>${esc(what)}</b> as soon as you add your API key.</p><div class="acts"><button class="btn" data-act="go" data-v="set">Add API key</button></div></div>`;
+ if(canAI())return `<div class="note"><p><b>Queued.</b> ${esc(what)} in a moment.</p></div>`;
+ return `<div class="note"><p><b>Waiting for signal.</b> ${esc(what)} automatically when you are back online. Keep going meanwhile.</p></div>`}
+const isBusy=(kind,id)=>busy&&busy.kind===kind&&(id==null||busy.id===id);
+function status(){const el=$('#sync'),t=$('#synct');if(!el||!t)return;const n=Q.length;let s,c='';
+ if(!online()){s='Offline'+(n?` · ${n} waiting for signal`:'');c='off'}
+ else if(!SET.key){s='Add API key in Settings';c='warn'}
+ else if(busy){s=busy.short||'Working'}
+ else s=n?`${n} queued`:'Online · up to date';
+ el.className='sync '+c;t.textContent=s}
+function softRender(){const a=document.activeElement;if(a&&(a.tagName==='TEXTAREA'||a.tagName==='INPUT')){needRender=true;return}render()}
+const renderIf=pred=>{if(pred(view))softRender()};
+
+/* ---------- map ---------- */
+function nextAction(){const d=P().diag,its=S.plan.items;
+ if(its.length){const n=its.find(i=>i.status!=='done');if(n)return {label:(n.status==='doing'?'Continue: ':'Start: ')+n.title,act:'open',id:n.id,sub:`Lesson ${its.indexOf(n)+1} of ${its.length} · ${tName(n.t)}`};return {label:'Plan complete: add a lesson',act:'go',v:'plan'}}
+ if(d.stage==='intro')return {label:'Start the diagnostic',act:'go',v:'diag',sub:'25 questions in round 1, about 20 minutes, all offline. Then Claude writes round 2 for you.'};
+ if(d.stage==='q'){const r=d.rounds[d.cur];return {label:'Resume the diagnostic',act:'go',v:'diag',sub:`Round ${d.cur+1}, question ${d.idx+1} of ${r.qs.length}`}}
+ return {label:'Back to the diagnostic',act:'go',v:'diag',sub:'Your answers are saved on this device.'}}
+function tile(t){const s=P().scores[t.id],its=S.plan.items.filter(i=>i.t===t.id),dn=its.filter(i=>i.status==='done').length;
+ return `<div class="tile"><b>${esc(t.name)}</b><div><div class="row"><span class="sc">${s?s.score:'–'}</span><span>${s?esc(s.confidence)+' confidence':'Not assessed'}</span></div><div class="meter" role="img" aria-label="${s?s.score:0} out of 100"><i style="width:${s?s.score:0}%"></i></div><div class="row"><span>${its.length?`${dn} of ${its.length} lessons done`:'No lessons planned'}</span></div></div></div>`}
+const standalone=()=>window.navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
+function vMap(){const p=P(),its=S.plan.items,sc=TOPICS.filter(t=>p.scores[t.id]);
+ let title='Your knowledge map',lede='Fourteen topics across products, exotics, risk and clients. The diagnostic fills each meter; every lesson test moves it.';
+ if(sc.length){const s=[...sc].sort((a,b)=>p.scores[b.id].score-p.scores[a.id].score);title=`Strongest in ${s[0].name}. Furthest to go in ${s[s.length-1].name}.`;
+  const dn=its.filter(i=>i.status==='done'),ready=its.filter(i=>i.status!=='done'&&getLesson(i.id).content).length;
+  lede=`${dn.length} of ${its.length} lessons done`+(dn.length?`, average test score ${Math.round(dn.reduce((a,i)=>a+(i.score||0),0)/dn.length)}%`:'')+`. ${ready} upcoming ${ready===1?'lesson is':'lessons are'} downloaded for offline use.`}
+ const nx=nextAction();
+ const inst=!standalone()&&!SET.hideInstall?`<div class="banner"><span><b>Works offline once installed.</b> In Safari tap Share, then Add to Home Screen, and open it from there.</span><button class="btn ghost" data-act="hideinst">Hide</button></div>`:'';
+ return `<div class="wrap">${errBox()}${inst}<div class="mh"><div><h1>${esc(title)}</h1><p class="lede">${esc(lede)}</p></div><div class="next"><span class="small mut">Next step</span><button class="btn go" data-act="${nx.act}"${nx.v?` data-v="${nx.v}"`:''}${nx.id?` data-id="${esc(nx.id)}"`:''}>${esc(nx.label)}</button>${nx.sub?`<span class="small mut">${esc(nx.sub)}</span>`:''}</div></div>
+ ${GROUPS.map(g=>`<div class="grp"><h3>${esc(g)}</h3><div class="tiles">${TOPICS.filter(t=>t.g===g).map(tile).join('')}</div></div>`).join('')}</div>`}
+
+/* ---------- diagnostic ---------- */
+function vDiag(){const d=P().diag;
+ if(isBusy('diag'))return `<div class="qcard"><h1>Diagnostic</h1>${work(busy.msg)}<p class="small mut">This takes a minute. You can leave this screen; it carries on.</p></div>`;
+ if(d.stage==='q'&&d.rounds[d.cur])return vQ();if(d.stage==='end'&&d.rounds[d.cur])return vEnd();if(d.stage==='done')return vDone();
+ const skipQ=queued('finish',{skip:true});
+ return `<div class="qcard">${errBox()}<h1>Diagnostic</h1><p class="lede">Round 1 is 25 questions across all 14 topics, three of them in your own words. It works fully offline. Claude then grades you and writes round 2 around what it found. Take as many rounds as you like, then Claude builds your plan.</p>
+ <div class="box"><h3>Answer honestly</h3><p>Tap <b>${IDK}</b> whenever you would be guessing. A gap is useful: it tells the plan where to start. Written answers get a quick keyword check straight away and a proper grade from Claude when you are online.</p></div>
+ <label class="lab" for="self">What you already know. Edit freely: Claude reads this before every question and lesson.</label><textarea id="self" data-draft="self" style="min-height:220px">${esc(drafts.self??P().self)}</textarea>
+ <div class="acts"><button class="btn go" data-act="begin">Begin round 1</button><button class="btn" data-act="skipdiag"${skipQ?' disabled':''}>Skip: plan from my description</button></div>${skipQ?waitNote('Claude will build your plan'):''}</div>`}
+function vQ(){const d=P().diag,r=d.rounds[d.cur],q=r.qs[d.idx],a=r.ans[q.id],n=r.qs.length;let body='';
+ if(q.type==='mcq'){const done=!!a;
+  body=`<div class="opts">${q.p.map((oi,k)=>{if(!done)return `<button class="opt" data-act="pick" data-i="${oi}"><span class="k">${'ABCD'[k]}</span><span>${esc(q.o[oi])}</span></button>`;
+   const cls=oi===q.a?' right':a.c===oi?' wrong':'';return `<div class="opt${cls}"><span class="k">${'ABCD'[k]}</span><span>${esc(q.o[oi])}${oi===q.a?'<em class="tag">Correct answer</em>':a.c===oi?'<em class="tag">Your answer</em>':''}</span></div>`}).join('')}</div>`;
+  body+=done?`<div class="fb">${a.c==='idk'?'<b>Noted as a gap.</b> ':a.c===q.a?'<b class="ok">Correct.</b> ':'<b class="bad">Not quite.</b> '}${esc(q.ex)}</div>`:`<div class="acts"><button class="btn" data-act="idk">${IDK}</button></div>`}
+ else{const k='d:'+q.id,pg=d.pgrades[q.id],g=d.grades[q.id];
+  body=`<label class="lab" for="ta" style="margin-top:0">Your answer, in your own words</label><textarea id="ta" data-draft="${k}">${esc(drafts[k]??(a&&a.c==='text'?a.x:''))}</textarea>${kb}
+  <div class="acts"><button class="btn" data-act="idk">${IDK}</button><span class="sp"></span><button class="btn" data-act="submit">${a&&a.c==='text'?'Update answer':'Save answer'}</button></div>`;
+  if(a&&a.c==='idk')body+=`<p class="small mut">Marked as ${IDK}.</p>`;
+  else if(a)body+=`<div class="fb">${g?`<p><b>Claude: ${g.score} out of 4.</b> ${esc(g.feedback)}</p>`:pg?`<p>${esc(kwNote(pg))}</p><p class="small mut">Provisional. Claude grades it properly at the end of the round.</p>`:''}</div>`}
+ return `<div class="qcard">${errBox()}<div class="qmeta"><span>Round ${d.cur+1} · question ${d.idx+1} of ${n}</span><span class="chip">${esc(tName(q.t))}</span></div><div class="prog"><i style="width:${Math.round(d.idx/n*100)}%"></i></div>
+ <p class="qtext">${esc(q.q)}</p>${body}
+ <div class="acts" style="margin-top:28px"><button class="btn" data-act="back"${d.idx===0?' disabled':''}>Back</button><span class="sp"></span><button class="btn" data-act="next"${a?'':' disabled'}>${d.idx===n-1?'Finish round':'Next'}</button></div></div>`}
+function stats(r){const s={right:0,wrong:0,idk:0,open:0};r.qs.forEach(q=>{const a=r.ans[q.id];if(!a)return;if(a.c==='idk')s.idk++;else if(q.type==='open')s.open++;else if(a.c===q.a)s.right++;else s.wrong++});return s}
+function vEnd(){const d=P().diag,r=d.rounds[d.cur],s=stats(r),first=d.rounds.length===1;const st=(n,l)=>`<div class="stat"><b>${n}</b>${l}</div>`;
+ const qn=queued('nextround',{}),qf=queued('finish',{skip:false});
+ return `<div class="qcard">${errBox()}<h1>Round ${d.cur+1} done</h1><div class="stats">${st(s.right,'correct')}${st(s.wrong,'wrong')}${st(s.idk,IDK)}${st(s.open,'written answers')}</div>
+ ${qn?waitNote(`Claude will grade you and write round ${d.rounds.length+1}`):qf?waitNote('Claude will grade you and build your plan'):`<p class="lede">${first?'Claude will now grade your written answers, score each topic, and write a second round aimed at where your knowledge stops.':'Take another round to sharpen the picture, or finish and let Claude build your learning plan.'}</p>
+ <div class="acts">${first?'<button class="btn go" data-act="nextround">Grade me and write round 2</button>':'<button class="btn go" data-act="finish">Finish and build my plan</button><button class="btn" data-act="nextround">Ask me another round</button>'}<button class="btn ghost" data-act="back">Review this round</button></div>`}</div>`}
+function review(){const d=P().diag;return d.rounds.map((r,ri)=>`<h3 style="margin-top:18px">Round ${ri+1}</h3>`+r.qs.map(q=>{const a=r.ans[q.id]||{};let res,fb;
+ if(q.type==='mcq'){res=a.c==='idk'?'You said '+IDK:a.c==null?'Not answered':a.c===q.a?'Correct':'Wrong: you chose '+q.o[a.c];fb='Answer: '+q.o[q.a]+'. '+q.ex}
+ else{const g=d.grades[q.id];res=a.c==='text'?'You wrote: '+a.x:'You said '+IDK;fb=g?`Grade ${g.score}/4. ${g.feedback}`:'Not graded yet.'}
+ return `<div class="rq"><p class="q">${esc(q.q)}</p><p class="small">${esc(res)}</p><p class="small mut">${esc(fb)}</p></div>`}).join('')).join('')}
+function vDone(){const p=P(),d=p.diag;const li=a=>a.length?`<ul>${a.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'<p class="mut small">None listed.</p>';
+ return `<div class="qcard">${errBox()}<h1>Diagnostic complete</h1>${p.summary?`<p class="lede">${esc(p.summary)}</p>`:''}
+ <div class="two"><div><h3>Strengths</h3>${li(p.strengths)}</div><div><h3>Gaps</h3>${li(p.gaps)}</div></div>
+ <div class="acts" style="margin-top:22px"><button class="btn go" data-act="go" data-v="plan">See my learning plan</button><button class="btn" data-act="go" data-v="map">See the knowledge map</button><button class="btn ghost" data-act="retake">Retake the diagnostic</button></div>
+ ${d.rounds.length?`<details class="rev"><summary>Review every question and its feedback</summary>${review()}</details>`:''}</div>`}
+
+/* ---------- plan ---------- */
+function vPlan(){const p=P(),its=S.plan.items;
+ if(!its.length){const qs=queued('finish',{skip:true})||queued('finish',{skip:false});
+  return `<div class="wrap">${errBox()}<h1>Learning plan</h1><p class="lede">No plan yet. Take the diagnostic so Claude can see where your knowledge stops, or build a plan straight from your own description.</p>${qs?waitNote('Claude will build your plan'):`<div class="acts"><button class="btn go" data-act="go" data-v="diag">Take the diagnostic</button><button class="btn" data-act="skipdiag">Build from my description</button></div>`}</div>`}
+ const dn=its.filter(i=>i.status==='done').length,mins=its.filter(i=>i.status!=='done').reduce((a,i)=>a+(i.min||15),0);
+ const ready=its.filter(i=>i.status!=='done'&&getLesson(i.id).content).length;
+ const st=x=>{const d=getLesson(x.id);if(x.status==='done')return 'Done · test '+x.score+'%'+(x.prov?' (provisional)':'');if(isBusy('lesson',x.id))return 'Writing now';if(d.content&&d.test)return 'Ready offline';if(d.content)return 'Lesson downloaded';return 'Not downloaded'};
+ return `<div class="wrap">${errBox()}<div class="ph"><div><h1>Learning plan</h1><p class="lede">${dn} of ${its.length} lessons done, about ${Math.round(mins/6)/10} hours to go. ${ready} upcoming ${ready===1?'lesson is':'lessons are'} ready offline; the app keeps the next ${SET.buffer>=99?'all':SET.buffer} downloaded whenever it has signal.</p></div>
+ <div class="dset"><span class="small mut">Starting depth for new lessons</span><div class="seg" role="group" aria-label="Starting depth">${[1,2,3,4,5].map(n=>`<button data-act="depth" data-d="${n}" aria-pressed="${p.depth===n}" title="${DEPTH[n]}">${n}</button>`).join('')}</div><span class="small">${p.depth} · ${DEPTH[p.depth]}</span></div></div>
+ <ol class="plan">${its.map((x,i)=>`<li class="pi ${x.status}"><span class="n">${i+1}</span><div><h3>${esc(x.title)}</h3>${x.goal?`<p class="g">${esc(x.goal)}</p>`:''}<div class="meta"><span class="chip">${esc(tName(x.t))}</span><span class="st">${x.min||15} min</span><span class="st">${st(x)}</span>${x.why?`<span>${esc(x.why)}</span>`:''}</div></div><div class="b"><button class="btn" data-act="open" data-id="${esc(x.id)}">${x.status==='todo'?'Start':'Open'}</button><button class="btn ghost" data-act="rm" data-id="${esc(x.id)}">Remove</button></div></li>`).join('')}</ol>
+ <form class="add" data-form="add"><input id="addin" placeholder="Add a lesson on anything, e.g. quanto options" aria-label="Add a lesson"><button class="btn" data-act="addl">Add</button></form></div>`}
+
+/* ---------- lesson ---------- */
+function chartHTML(ch){return `<figure class="chart"><figcaption><b>${esc(ch.title)}</b><div class="chartcap"><span>Across: ${esc(ch.x)}</span><span>Up: ${esc(ch.y)}</span>${ch.series.length>1||ch.series[0].name?ch.series.map((s,i)=>`<span class="k${i}"><i class="sw"></i>${esc(s.name)}</span>`).join(''):''}</div></figcaption><div class="fig"><svg id="chart" role="img" aria-label="${esc(ch.title)}"></svg></div></figure>`}
+function ticks(a,b,n){const st0=(b-a)/n,mag=10**Math.floor(Math.log10(st0)),f=st0/mag,st=(f<1.5?1:f<3?2:f<7?5:10)*mag,out=[];for(let v=Math.ceil(a/st)*st;v<=b+st*1e-6;v+=st)out.push(+v.toFixed(10));return out}
+function fmt(v){const a=Math.abs(v);return a>=1e6?+(v/1e6).toFixed(1)+'m':a>=1e4?+(v/1e3).toFixed(0)+'k':a>=100?v.toFixed(0):a>=1?String(+v.toFixed(2)):String(+v.toFixed(3))}
+function drawChart(ch){const svg=$('#chart');if(!svg)return;let xs=[],ys=[];ch.series.forEach(s=>s.points.forEach(([x,y])=>{xs.push(x);ys.push(y)}));
+ let x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys,0),y1=Math.max(...ys,0);if(x0===x1){x0-=1;x1+=1}if(y0===y1){y0-=1;y1+=1}const pd=(y1-y0)*.08;y0-=pd;y1+=pd;
+ const draw=()=>{const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;const nar=W<520,m={l:nar?42:54,r:12,t:10,b:28};
+  const X=v=>m.l+(v-x0)/(x1-x0)*(W-m.l-m.r),Y=v=>m.t+(y1-v)/(y1-y0)*(H-m.t-m.b);let h='';
+  ticks(y0,y1,nar?4:5).forEach(v=>{h+=`<line class="gl" x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}"/><text class="tk" x="${m.l-8}" y="${Y(v)+4}" text-anchor="end">${fmt(v)}</text>`});
+  ticks(x0,x1,nar?4:7).forEach(v=>{h+=`<text class="tk" x="${X(v)}" y="${H-8}" text-anchor="middle">${fmt(v)}</text>`});
+  if(y0<0&&y1>0)h+=`<line class="zl" x1="${m.l}" x2="${W-m.r}" y1="${Y(0)}" y2="${Y(0)}"/>`;
+  ch.series.forEach((s,i)=>{h+=`<polyline class="s s${i}" points="${s.points.map(([x,y])=>X(x).toFixed(1)+','+Y(y).toFixed(1)).join(' ')}"/>`});svg.innerHTML=h};
+ if(chartRO)chartRO.disconnect();chartRO=new ResizeObserver(draw);chartRO.observe(svg)}
+function nextItem(id){const its=S.plan.items,i=its.findIndex(x=>x.id===id);return its.slice(i+1).find(x=>x.status!=='done')||its.find(x=>x.status!=='done'&&x.id!==id)}
+function vLesson(){const it=curId&&item(curId);
+ if(!it)return `<div class="wrap"><h1>No lesson open</h1><p class="lede">Open a lesson from your learning plan.</p><div class="acts"><button class="btn go" data-act="go" data-v="plan">Go to the plan</button></div></div>`;
+ const doc=getLesson(curId),its=S.plan.items;
+ const top=`<div class="lmeta"><button class="btn ghost" data-act="go" data-v="plan" style="padding-left:0">All lessons</button><span class="small mut">Lesson ${its.indexOf(it)+1} of ${its.length} · ${esc(tName(it.t))} · ${it.min||15} min</span></div>`;
+ if(!doc.content)return `<div class="lesson">${top}${errBox()}<h1>${esc(it.title)}</h1>${it.goal?`<p class="lede">${esc(it.goal)}</p>`:''}${isBusy('lesson',curId)?work(busy.msg)+'<p class="small mut">Lessons take a minute or so to write.</p>':queued('lesson',{id:curId})?waitNote('Claude will write this lesson'):`<p class="small mut">Not downloaded yet.</p><div class="acts"><button class="btn go" data-act="write">Write this lesson at depth ${P().depth}</button></div>`}</div>`;
+ const c=doc.content,lv=doc.level;
+ const rw=['simpler','deeper'].find(f=>Q.some(j=>j.k==='lesson'&&j.a.id===curId&&j.a.fb===f));
+ const ctl=isBusy('lesson',curId)?work(busy.msg):rw?waitNote(`Claude will rewrite this lesson ${rw}`):`<div class="ctl"><button class="btn" data-act="simpler"${lv<=1?' disabled':''}>Too complex: simpler</button><span class="lvl">Depth ${lv} of 5 · ${DEPTH[lv]}</span><button class="btn" data-act="deeper"${lv>=5?' disabled':''}>Too basic: deeper</button>${doc.prev?`<button class="btn ghost" data-act="undo">Back to depth ${doc.prev.level} version</button>`:''}${'speechSynthesis' in window?`<button class="btn ghost" id="listen" data-act="listen">${speaking?'Stop listening':'Listen'}</button>`:''}</div>`;
+ const secs=c.sections.map((s,i)=>`<h2>${esc(s.heading)}</h2>${md(s.body)}${i===Math.min(1,c.sections.length-1)&&c.chart?chartHTML(c.chart):''}`).join('');
+ const qa=doc.qa.map((x,i)=>{const live=isBusy('ask',curId)&&busy.n===i;return `<div class="qa"><p class="q">${esc(x.q)}</p><div id="qa_${i}">${x.a?md(x.a):live?'<p class="mut">Thinking…</p>':`<p class="small mut">${!SET.key?'Waiting for your API key in Settings.':canAI()?'Queued: Claude answers in a moment.':'Waiting for signal: Claude answers this when you are back online.'}</p>`}</div></div>`}).join('');
+ const chips=['Give me a numerical example','Explain that more simply','How would a head of risk look at this?','What market data does this need?'];
+ return `<article class="lesson">${top}${errBox()}<header class="lh"><h1>${esc(c.title||it.title)}</h1>${c.hook?`<p class="hook">${esc(c.hook)}</p>`:''}${ctl}</header>${secs}
+ ${c.example?`<div class="box"><h3>${esc(c.example.title)}</h3>${md(c.example.body)}</div>`:''}
+ ${c.who?`<h2>Who holds this, and what they need</h2>${md(c.who)}`:''}
+ ${c.terms.length?`<h2>Key terms</h2><dl class="terms">${c.terms.map(x=>`<dt>${esc(x.t)}</dt><dd>${esc(x.d)}</dd>`).join('')}</dl>`:''}
+ ${c.takeaways.length?`<div class="box"><h3>Takeaways</h3><ul>${c.takeaways.map(x=>`<li>${inl(x)}</li>`).join('')}</ul></div>`:''}
+ <section><h2>Ask about this lesson</h2>${qa}<div class="chips">${chips.map(q=>`<button class="btn" data-act="askq" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
+ <textarea id="askta" data-draft="a:${esc(doc.id)}" placeholder="Type or dictate a question" style="min-height:90px">${esc(drafts['a:'+doc.id]||'')}</textarea>${kb}
+ <div class="acts"><span class="sp"></span><button class="btn" data-act="ask">Ask Claude</button></div></section>
+ <section class="test" id="test">${testHTML(doc)}</section></article>`}
+function testHTML(doc){const T=doc.test;
+ if(isBusy('test',doc.id))return `<h2>Test yourself</h2>${work(busy.msg)}`;
+ if(T&&queued('test',{id:doc.id,force:true}))return `<h2>Test yourself</h2>${waitNote('Claude will write a fresh test')}`;
+ if(!T)return `<h2>Test yourself</h2>${queued('test',{id:doc.id})||queued('test',{id:doc.id,force:true})?waitNote('Claude will write your test'):`<p>Six questions: four multiple choice and two in your own words. Once written, the test works offline.</p><div class="acts"><button class="btn go" data-act="mktest">Take the test</button></div>`}`;
+ if(!T.result)return `<h2>Test yourself</h2><p class="small mut">Answer everything, then submit. Tap ${IDK} rather than guess.</p>${T.qs.map((q,i)=>tq(doc,q,i)).join('')}<div class="acts"><span class="sp"></span><button class="btn go" data-act="tsubmit">Submit answers</button></div>`;
+ const R=T.result,p=R.pct,nx=nextItem(doc.id);
+ const msg=p>=85?'Strong result. You are ready for the next lesson, and could take it one level deeper.':p>=60?'Solid, with a few gaps worth tidying. The feedback below shows where.':'Worth another pass. Try the lesson one level simpler, then take a fresh test.';
+ const provNote=R.provisional?(isBusy('grade',doc.id)?work(busy.msg):waitNote('Claude will regrade your written answers')):'';
+ return `<h2>Your result</h2><div class="score"><b>${p}%</b><span>${R.provisional?'Provisional: written answers were marked by keywords.':msg}</span></div>${provNote}${R.advice?`<p>${esc(R.advice)}</p>`:''}
+ ${T.qs.map((q,i)=>{const a=T.ans[q.id]||{};let head,body;
+  if(q.type==='mcq'){const ok=a.c===q.a;head=ok?'<b class="ok">Correct</b>':`<b class="bad">${a.c==='idk'||a.c==null?IDK:'Wrong'}</b>`;body=(a.c!=null&&a.c!=='idk'&&!ok?`<p class="small">You chose: ${esc(q.o[a.c])}</p>`:'')+`<p class="small">Answer: ${esc(q.o[q.a])}. ${esc(q.ex)}</p>`}
+  else{const g=R.grades[q.id];head=a.c==='text'?`<b class="${g&&g.score>=3?'ok':'bad'}">${g?g.score:0} out of 4${R.provisional?' (provisional)':''}</b>`:`<b class="bad">${IDK}</b>`;body=(a.c==='text'?`<p class="small">You wrote: ${esc(a.x)}</p>`:'')+(g?`<p class="small">${esc(g.feedback)}</p>`:'')+`<p class="small mut">A strong answer covers: ${esc(q.m)}</p>`}
+  return `<div class="tq"><p class="qn">Question ${i+1} · ${head}</p><p class="qt">${esc(q.q)}</p>${body}</div>`}).join('')}
+ <div class="acts">${nx?`<button class="btn go" data-act="open" data-id="${esc(nx.id)}">Next lesson: ${esc(nx.title)}</button>`:''}<button class="btn" data-act="mktest" data-force="1">New test, new questions</button>${p<60&&doc.level>1&&!R.provisional?'<button class="btn" data-act="simpler">Rewrite it simpler</button>':''}</div>`}
+function tq(doc,q,i){const a=doc.test.ans[q.id];
+ if(q.type==='mcq')return `<div class="tq"><p class="qn">Question ${i+1}</p><p class="qt">${esc(q.q)}</p><div class="opts">${q.p.map((oi,k)=>`<button class="opt${a&&a.c===oi?' sel':''}" data-act="tpick" data-q="${q.id}" data-i="${oi}"><span class="k">${'ABCD'[k]}</span><span>${esc(q.o[oi])}</span></button>`).join('')}<button class="opt${a&&a.c==='idk'?' sel':''}" data-act="tpick" data-q="${q.id}" data-i="idk"><span class="k">?</span><span>${IDK}</span></button></div></div>`;
+ const id='tt_'+q.id,k='t:'+doc.id+':'+q.id;
+ return `<div class="tq"><p class="qn">Question ${i+1} · in your own words</p><p class="qt">${esc(q.q)}</p><textarea id="${id}" data-draft="${esc(k)}">${esc(drafts[k]??(a&&a.c==='text'?a.x:''))}</textarea>${kb}<div class="acts"><button class="btn ghost${a&&a.c==='idk'?' sel':''}" data-act="tpick" data-q="${q.id}" data-i="idk">${IDK}</button></div></div>`}
+
+/* ---------- settings ---------- */
+function usedKB(){let n=0;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith(NS))n+=(localStorage.getItem(k)||'').length}}catch(e){}return Math.round(n*2/1024)}
+function vSet(){const its=S.plan.items,left=its.filter(i=>i.status!=='done'),ready=left.filter(i=>getLesson(i.id).content&&getLesson(i.id).test).length;
+ const names={nextround:'Grade and write the next diagnostic round',finish:'Grade and build the plan',lesson:'Write or rewrite a lesson',test:'Write a test',grade:'Regrade a test',ask:'Answer a question'};
+ return `<div class="wrap set">${errBox()}<h1>Settings</h1><p class="lede">Everything you do is stored on this iPad. Claude is only called when there is signal.</p>
+ <section><h2>Claude API key</h2><p>Needed for grading written answers, new diagnostic rounds, lessons and tests. It is stored only on this device and sent only to Anthropic. Create one at console.anthropic.com under Settings, API keys, and set a monthly spend limit under Billing.</p>
+ <input class="inp" id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${SET.key?'Key saved, ending '+esc(SET.key.slice(-4)):'Paste your key, starting sk-ant-'}" aria-label="API key">
+ <div class="acts"><button class="btn" data-act="savekey">Save key</button>${SET.key?'<button class="btn" data-act="testkey">Test it</button><button class="btn ghost" data-act="clearkey">Remove key</button>':''}</div><p class="small mut" id="keymsg">Estimated API spend on this device so far: $${(SET.spend||0).toFixed(2)}.</p></section>
+ <section><h2>Quality</h2><div class="seg" role="group" aria-label="Quality"><button data-act="quality" data-q="standard" aria-pressed="${SET.quality!=='best'}">Standard</button><button data-act="quality" data-q="best" aria-pressed="${SET.quality==='best'}">Best</button></div>
+ <p class="small mut">Standard uses Claude Sonnet 5.5 for everything. Best uses Claude Opus 5.5 for lessons and plans, roughly twice the cost, and Sonnet for the rest.</p></section>
+ <section><h2>Offline downloads</h2><p>Whenever it has signal, the app writes your next lessons and their tests so they are ready for the tube or a flight. ${ready} of ${left.length} remaining lessons are ready offline.</p>
+ <div class="seg" role="group" aria-label="Lessons to keep ready">${[2,4,8,99].map(n=>`<button data-act="buffer" data-n="${n}" aria-pressed="${SET.buffer===n}">${n===99?'All':n}</button>`).join('')}</div>
+ <div class="acts"><button class="btn" data-act="pump">Download now</button></div></section>
+ <section><h2>Waiting for Claude</h2>${Q.length?`<ul class="jobs">${Q.map(j=>`<li>${esc(names[j.k]||j.k)}${j.a&&j.a.id&&item(j.a.id)?': '+esc(item(j.a.id).title):''}${j.err?` <span class="bad">(${esc(j.err)})</span>`:''}</li>`).join('')}</ul><div class="acts"><button class="btn" data-act="pump">Try now</button><button class="btn ghost" data-act="clearq">Clear the list</button></div>`:'<p class="mut">Nothing waiting.</p>'}</section>
+ <section><h2>Install</h2><p>${standalone()?'Installed. The app opens offline from your home screen.':'In Safari tap Share, then Add to Home Screen. Open it from the home screen once while online so it can store itself.'}</p></section>
+ <section><h2>Backup</h2><p>Your progress lives only on this device (${usedKB()} KB). A backup moves it to another device or keeps it safe. The API key is never included.</p>
+ <div class="acts"><button class="btn" data-act="copyback">Copy backup</button><button class="btn" data-act="dlback">Download backup file</button></div><p class="small mut" id="backmsg"></p>
+ <label class="lab" for="restore">Restore from a backup</label><textarea id="restore" placeholder="Paste a backup here, or choose a file below" style="min-height:90px"></textarea>
+ <div class="acts"><input type="file" id="restfile" accept=".json,application/json" aria-label="Backup file"><button class="btn" data-act="restore">Restore</button></div></section>
+ <details class="danger"><summary>Start over</summary><p>Erases the diagnostic, the plan and all lessons on this device. Your API key stays.</p><button class="btn" data-act="reset">Erase everything</button></details></div>`}
+
+function render(){document.querySelectorAll('.nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.v===view?'page':'false'));$('#navLesson').disabled=!curId||!item(curId);
+ if(chartRO){chartRO.disconnect();chartRO=null}
+ $('#app').innerHTML=view==='diag'?vDiag():view==='plan'?vPlan():view==='lesson'?vLesson():view==='set'?vSet():vMap();needRender=false;status();
+ if(view==='lesson'&&curId&&item(curId)){const d=getLesson(curId);if(d.content&&d.content.chart)drawChart(d.content.chart)}}
+
+/* ---------- actions ---------- */
+const cur=()=>{const d=P().diag,r=d.rounds[d.cur];return {d,r,q:r&&r.qs[d.idx]}};
+function advance(){const {d,r}=cur();if(d.idx<r.qs.length-1)d.idx++;else d.stage='end';saveProfile();render();window.scrollTo(0,0)}
+function openLesson(id){curId=id;view='lesson';lastErr=null;saveUI();const it=item(id),doc=getLesson(id);
+ if(it&&it.status==='todo'){it.status='doing';savePlan()}render();window.scrollTo(0,0);if(!doc.content&&!queued('lesson',{id})&&!isBusy('lesson',id))enqueue('lesson',{id});else pump()}
+function stopSpeech(){try{speechSynthesis.cancel()}catch(e){}speaking=false;const b=$('#listen');if(b)b.textContent='Listen'}
+function plain(s){return String(s||'').replace(/\*\*/g,'').replace(/^\s*[-*•]\s+/gm,'').replace(/`/g,'')}
+function chunk(s,n){const out=[];let c='';for(const x of (s.match(/[^.!?]+[.!?]*\s*/g)||[s])){if(c&&(c+x).length>n){out.push(c);c=x}else c+=x}if(c)out.push(c);return out.map(x=>x.trim()).filter(Boolean)}
+function backup(){const lessons={};S.plan.items.forEach(i=>{const d=getLesson(i.id);if(d.content||d.test||d.qa.length)lessons[i.id]=d});return JSON.stringify({app:'desk-tutor',v:1,at:new Date().toString(),profile:S.profile,plan:S.plan,lessons})}
+function today(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function arm(b,label){if(b.dataset.armed)return true;b.dataset.armed=1;b.textContent=label;return false}
+const ACT={
+ go:b=>{view=b.dataset.v;lastErr=null;saveUI();render();window.scrollTo(0,0)},
+ begin:()=>{const p=P(),t=$('#self');if(t&&t.value.trim())p.self=t.value.trim();delete drafts.self;saveDrafts();
+  p.diag=Object.assign(blankDiag(),{rounds:[{qs:R1.map(q=>({...q,p:q.type==='mcq'?shuffle([0,1,2,3]):null})),ans:{}}],stage:'q'});saveProfile();render();window.scrollTo(0,0)},
+ pick:b=>{const {r,q}=cur();if(r.ans[q.id])return;r.ans[q.id]={c:+b.dataset.i};saveProfile();render()},
+ idk:()=>{const {d,r,q}=cur();r.ans[q.id]={c:'idk'};delete d.pgrades[q.id];delete drafts['d:'+q.id];saveDrafts();saveProfile();if(q.type==='open')advance();else render()},
+ submit:()=>{const {d,r,q}=cur(),ta=$('#ta'),x=(ta&&ta.value||'').trim();if(!x){ta&&ta.focus();return}
+  r.ans[q.id]={c:'text',x};delete d.grades[q.id];d.pgrades[q.id]=kwGrade(x,q.kw);delete drafts['d:'+q.id];saveDrafts();saveProfile();ta.blur();render()},
+ next:()=>{const {r,q}=cur();if(r.ans[q.id])advance()},
+ back:()=>{const {d,r}=cur();if(d.stage==='end'){d.stage='q';d.idx=r.qs.length-1}else if(d.idx>0)d.idx--;saveProfile();render()},
+ nextround:()=>enqueue('nextround',{}),finish:()=>enqueue('finish',{skip:false}),
+ skipdiag:()=>{const t=$('#self');if(t&&t.value.trim()){P().self=t.value.trim();delete drafts.self;saveProfile()}view='diag';enqueue('finish',{skip:true});render()},
+ retake:b=>{if(!arm(b,'Tap again: your plan and lesson progress stay'))return;P().diag=blankDiag();saveProfile();render()},
+ open:b=>openLesson(b.dataset.id),
+ rm:b=>{if(!arm(b,'Tap again to remove'))return;const id=b.dataset.id;S.plan.items=S.plan.items.filter(i=>i.id!==id);Q=Q.filter(j=>!(j.a&&j.a.id===id));saveQ();try{localStorage.removeItem(NS+'lesson:'+id)}catch(e){}delete L[id];if(curId===id){curId=null;saveUI()}savePlan();render()},
+ addl:()=>{const i=$('#addin'),v=(i&&i.value||'').trim();if(!v)return;S.plan.items.push({id:'L'+Date.now().toString(36),t:'custom',title:v,goal:'',why:'You added this lesson.',min:15,status:'todo',score:null});savePlan();render();pump()},
+ depth:b=>{P().depth=+b.dataset.d;saveProfile();render()},
+ write:()=>enqueue('lesson',{id:curId}),
+ simpler:()=>{const d=getLesson(curId);if(d.level>1){stopSpeech();enqueue('lesson',{id:curId,lvl:d.level-1,fb:'simpler'});render()}},
+ deeper:()=>{const d=getLesson(curId);if(d.level<5){stopSpeech();enqueue('lesson',{id:curId,lvl:d.level+1,fb:'deeper'});render()}},
+ undo:()=>{const d=getLesson(curId);if(!d.prev||isBusy('lesson',curId))return;const now={level:d.level,content:d.content};d.level=d.prev.level;d.content=d.prev.content;d.prev=now;saveLesson(d);render()},
+ listen:b=>{if(speaking){stopSpeech();return}const c=getLesson(curId).content;if(!c)return;
+  const parts=[c.title+'. '+c.hook,...c.sections.map(s=>s.heading+'. '+plain(s.body)),c.example?c.example.title+'. '+plain(c.example.body):'',c.who?'Who holds this. '+plain(c.who):''].filter(Boolean).flatMap(p=>chunk(p,240));
+  const vs=speechSynthesis.getVoices(),v=vs.find(x=>/en-GB/i.test(x.lang))||vs.find(x=>/^en/i.test(x.lang));speechSynthesis.cancel();
+  parts.forEach((t,i)=>{const u=new SpeechSynthesisUtterance(t);u.lang='en-GB';if(v)u.voice=v;if(i===parts.length-1){u.onend=()=>{speaking=false;const x=$('#listen');if(x)x.textContent='Listen'}}speechSynthesis.speak(u)});
+  speaking=true;b.textContent='Stop listening'},
+ ask:()=>{const t=$('#askta'),q=(t&&t.value||'').trim();if(!q){t&&t.focus();return}const d=getLesson(curId);d.qa.push({q,a:''});saveLesson(d);delete drafts['a:'+curId];saveDrafts();t.blur();enqueue('ask',{id:curId,n:d.qa.length-1});render()},
+ askq:b=>{const d=getLesson(curId);d.qa.push({q:b.dataset.q,a:''});saveLesson(d);enqueue('ask',{id:curId,n:d.qa.length-1});render()},
+ mktest:b=>{enqueue('test',b.dataset.force?{id:curId,force:true}:{id:curId});render();const s=$('#test');if(s)s.scrollIntoView({block:'start'})},
+ tpick:b=>{const d=getLesson(curId);if(!d.test||d.test.result)return;d.test.ans[b.dataset.q]={c:b.dataset.i==='idk'?'idk':+b.dataset.i};b.parentElement.querySelectorAll('[data-act=tpick]').forEach(o=>o.classList.toggle('sel',o===b));saveLesson(d)},
+ tsubmit:()=>{const d=getLesson(curId),T=d.test;if(!T||T.result)return;
+  T.qs.forEach(q=>{if(q.type==='open'){const ta=document.getElementById('tt_'+q.id),x=(ta&&ta.value||'').trim();T.ans[q.id]=x?{c:'text',x}:{c:'idk'}}else if(!T.ans[q.id])T.ans[q.id]={c:'idk'}});
+  const grades={};let needs=false;T.qs.forEach(q=>{const a=T.ans[q.id];if(q.type==='open'&&a.c==='text'){const g=kwGrade(a.x,q.kw);grades[q.id]={score:g.score,feedback:kwNote(g)};needs=true}});
+  T.qs.forEach(q=>delete drafts['t:'+curId+':'+q.id]);saveDrafts();finalizeTest(d,grades,'',needs);if(needs)enqueue('grade',{id:curId});render();const s=$('#test');if(s)s.scrollIntoView({block:'start'})},
+ hideinst:()=>{SET.hideInstall=true;saveSet();render()},
+ savekey:()=>{const i=$('#key'),v=(i&&i.value||'').trim();if(!v){i&&i.focus();return}SET.key=v;saveSet();lastErr=null;Q.forEach(j=>{j.err=''});saveQ();render();pump()},
+ clearkey:b=>{if(!arm(b,'Tap again to remove the key'))return;SET.key='';saveSet();render()},
+ testkey:async()=>{const m=$('#keymsg');if(m)m.textContent='Testing…';try{await claude('Reply with the single word OK.',{max:5});if($('#keymsg'))$('#keymsg').textContent='The key works.'}catch(e){if($('#keymsg'))$('#keymsg').textContent=errText(e)}},
+ quality:b=>{SET.quality=b.dataset.q;saveSet();render()},
+ buffer:b=>{SET.buffer=+b.dataset.n;saveSet();pfBlock=0;render();pump()},
+ pump:()=>{pfBlock=0;Q.forEach(j=>{j.tries=0;j.err=''});saveQ();lastErr=null;render();pump()},
+ clearq:b=>{if(!arm(b,'Tap again to clear'))return;Q=[];saveQ();render()},
+ copyback:async()=>{const m=$('#backmsg');try{await navigator.clipboard.writeText(backup());m.textContent='Backup copied. Paste it somewhere safe, such as a note.'}catch(e){m.textContent='Copying was blocked. Use Download backup file instead.'}},
+ dlback:()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([backup()],{type:'application/json'}));a.download='desk-tutor-backup-'+today()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)},
+ restore:async b=>{const f=$('#restfile');let txt=($('#restore').value||'').trim();if(!txt&&f&&f.files&&f.files[0])txt=await f.files[0].text();if(!txt){$('#restore').focus();return}
+  let j;try{j=JSON.parse(txt)}catch(e){$('#backmsg').textContent='That does not look like a backup.';return}if(!j||j.app!=='desk-tutor'){$('#backmsg').textContent='That does not look like a Desk Tutor backup.';return}
+  if(!arm(b,'Tap again: this replaces everything on this device'))return;
+  Object.keys(L).forEach(k=>delete L[k]);S.profile=norm(j.profile);S.plan=j.plan&&Array.isArray(j.plan.items)?j.plan:{items:[]};Object.entries(j.lessons||{}).forEach(([id,d])=>lset('lesson:'+id,d));
+  Q=[];saveQ();saveProfile();savePlan();curId=null;view='map';saveUI();render();pump()},
+ reset:b=>{if(!arm(b,'Tap again to erase everything'))return;
+  try{Object.keys(localStorage).filter(k=>k.startsWith(NS)&&k!==NS+'settings').forEach(k=>localStorage.removeItem(k))}catch(e){}
+  Object.keys(L).forEach(k=>delete L[k]);S.profile=blankProfile();S.plan={items:[]};Q=[];drafts={};curId=null;view='map';saveProfile();savePlan();saveQ();saveUI();render()}
+};
+
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const f=ACT[b.dataset.act];if(f){e.preventDefault();f(b,e)}});
+document.addEventListener('submit',e=>{e.preventDefault();if(e.target.dataset.form==='add')ACT.addl()});
+document.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.draft;if(k){drafts[k]=e.target.value;saveDrafts()}});
+document.addEventListener('focusout',()=>{setTimeout(()=>{const a=document.activeElement;if(needRender&&!(a&&(a.tagName==='TEXTAREA'||a.tagName==='INPUT')))render()},60)});
+window.addEventListener('online',()=>{status();pump()});
+window.addEventListener('offline',status);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){status();pump()}else{lset('drafts',drafts)}});
+setInterval(()=>{if(canAI()&&!pumping)pump()},60000);
+if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+render();pump();
+}
+</script>
+</body>
+</html>
